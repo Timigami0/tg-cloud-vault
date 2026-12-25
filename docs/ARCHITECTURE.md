@@ -4,15 +4,16 @@ This records the intended design. `docs/FEATURE_MAP.md` says what exists today.
 
 ## Parts
 
-- `apps/web`: Next.js, hosted on Vercel.
-- `apps/api`: backend proxy, hosted on Render (512 MB RAM max).
+- `apps/web`: Next.js (App Router), hosted on Vercel. Styled with Tailwind CSS.
+- `apps/api`: Hono on Node with zod for input validation, hosted on Render (512 MB RAM max).
 - `packages/shared`: types, MIME classifier, chunking.
 
 ## Storage
 
 - Postgres with pgvector (Neon or Supabase free tier) holds `files`, `file_chunks`, `thumbnails`,
-  `faces` and `people`.
+  `faces` and `people`. SQL migrations are plain files, run through `pg`.
 - Thumbnails live on Cloudflare R2 (10 GB free), so scrolling never hits Telegram per image.
+- Deleting is soft only: it sets `files.deleted_at`. v1 never calls Telegram `deleteMessage`.
 
 ## Telegram
 
@@ -20,33 +21,80 @@ This records the intended design. `docs/FEATURE_MAP.md` says what exists today.
 - Never store download URLs: they expire and contain the bot token.
 - Store `telegram_message_id` and `telegram_file_id`. Downloads stream through `apps/api`.
 - Files over 20 MB are split before upload (the standard Bot API `getFile` limit is 20 MB).
-  The browser splits the file and sends one chunk per request, as a raw body, directly to
-  `apps/api` (not through Vercel), so API memory stays bounded.
 
-## Faces
+## Browser work
 
-Face embeddings (face-api.js, 128 numbers) are computed in the browser.
-The backend only stores and clusters them.
+Done in the browser, so the API never buffers a whole file:
+
+- SHA-256 of each file, to skip exact duplicates.
+- WebP thumbnails, at most 400 px.
+- Splitting into chunks, one chunk per request, as a raw body.
+- Multi-select downloads as one ZIP, built with `fflate`.
+- Face embeddings (`@vladmandic/face-api`, 128 numbers). The backend only stores and clusters them.
+
+## Requests
+
+The web app proxies `/api/*` to `apps/api` with a Next.js rewrite, so the session cookie is
+first-party. Chunk uploads and downloads do not go through Vercel: the browser calls `apps/api`
+directly with short-lived signed URLs.
+
+## API
+
+JSON errors are `{ "error": string }`. Response types are in `packages/shared/src/api-types.ts`.
+"Session" means the cookie, plus `Origin` equal to `WEB_ORIGIN` on anything but GET.
+
+| Route | Access | Result |
+| --- | --- | --- |
+| `GET /health` | open | `{ok: true}` |
+| `POST /auth/login` `{passcode}` | `Origin` | 204 and the cookie; 401; 429 after 10 failures in 15 min |
+| `POST /auth/logout`, `GET /auth/session` | session | 204; 200 |
+| `POST /files` `{fileName, mimeType, size, sha256}` | session | 201 with chunk URLs, or 200 `{duplicate}`; 413 over 2,000,000,000 bytes |
+| `PUT /files/:id/chunks/:index` (raw body) | signed URL, 2 h | `{index, complete}`; 503 with `Retry-After` beyond 4 uploads at once |
+| `GET /files?category=&limit=&cursor=` | session | complete files, newest first |
+| `GET /files/:id` | session | summary; 409 while pending |
+| `DELETE /files/:id` | session | 204, soft delete |
+| `POST /files/:id/download-link` | session | `{path, size, chunks}`, valid 5 min |
+| `GET /files/:id/content` | signed URL or session | the file as an attachment |
+| `POST /files/:id/thumbnail` | session | R2 PUT URL, WebP up to 200,000 bytes |
+| `POST /files/:id/thumbnail/confirm` | session | 204 |
+
+`chunkUploadUrls` and `path` are relative to the API's own address, not the `/api` proxy. A
+browser may see a network error in place of an early reply to an upload (the server stops reading
+an unwanted body after 0.5 s), so retry uploads: sending a stored chunk again is safe.
+
+An upload that sends nothing for 30 s is aborted with 408 and frees its slot. A download is aborted
+when Telegram sends nothing for 30 s; the 30 s rule puts no cap on total time, and waiting
+for a slow client does not count. Deleting a file while a chunk is in flight leaves it pending, and
+that upload answers 404.
+
+A download that fails part way drops the connection, so it never looks complete. The SHA-256 of a
+file is what the browser claimed; the API does not recompute it.
 
 ## Access control
 
-Added by the project manager, **pending owner approval**.
-
-One shared access code, env `API_ACCESS_TOKEN`, sent as a Bearer token. The API refuses every data
-request if it is unset. Browser downloads use short-lived HMAC-signed links.
+- v1 is one shared family library, with no user accounts.
+- Signing in takes the shared passcode, env `APP_PASSCODE`.
+- The API then sets an HttpOnly session cookie, signed with env `SESSION_SECRET`.
+- Both variables exist only in `apps/api`. The boundary gate blocks their names in `apps/web` and
+  `packages/shared`.
 
 ## Dependencies
 
-Keep this list up to date. New ones need the owner's approval.
+Approved by the owner. Keep this list up to date; anything else needs approval first. Some are not
+installed yet. The package manager is pnpm (workspaces).
 
 | Package | Why |
 | --- | --- |
-| `next` | Web framework for `apps/web`, runs on Vercel |
-| `react`, `react-dom` | UI library required by Next.js |
-| `@types/react`, `@types/react-dom` | Types for React |
-| `typescript` | Type checking and compiling (pinned within `typescript-eslint` support) |
+| `next`, `react`, `react-dom` | Web app (App Router) |
+| `tailwindcss`, `@tailwindcss/postcss` | Styling |
+| `lucide-react` | Icons |
+| `hono`, `@hono/node-server` | API server on Node |
+| `zod` | API input validation |
+| `pg` | Postgres client, runs the SQL migrations |
+| `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` | R2 access and presigned URLs |
+| `@vladmandic/face-api` | Face embeddings in the browser |
+| `fflate` | ZIP downloads in the browser |
+| `typescript`, `tsx` | Type checking, compiling and running TypeScript |
 | `vitest` | Test runner |
-| `eslint`, `@eslint/js` | Linting and the recommended rules |
-| `typescript-eslint` | Lint TypeScript |
-| `globals` | Global variable lists for the ESLint config |
-| `@types/node` | Node types (major matches Node 22) |
+| `eslint`, `@eslint/js`, `typescript-eslint`, `globals` | Linting |
+| `@types/node`, `@types/react`, `@types/react-dom`, `@types/pg` | Types |

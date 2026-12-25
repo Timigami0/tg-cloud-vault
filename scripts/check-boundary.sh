@@ -19,6 +19,7 @@ status=0
 grep -Rna --null \
   --exclude-dir=node_modules --exclude-dir=.next \
   -e TELEGRAM_BOT_TOKEN -e R2_SECRET_ACCESS_KEY -e DATABASE_URL \
+  -e APP_PASSCODE -e SESSION_SECRET \
   -- "$dir" >"$matches" || status=$?
 
 if [[ $status -gt 1 ]]; then

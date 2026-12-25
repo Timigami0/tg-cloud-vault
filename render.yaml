@@ -1,0 +1,35 @@
+# Render Blueprint for apps/api. Values are entered in the dashboard, never here.
+# See docs/DEPLOY.md.
+services:
+  - type: web
+    name: tgcv-api
+    runtime: node
+    plan: free
+    # --prod=false: the build needs devDependencies (tsc) even with NODE_ENV=production.
+    buildCommand: >-
+      corepack pnpm install --frozen-lockfile --prod=false &&
+      corepack pnpm --filter @tgcv/shared build &&
+      corepack pnpm --filter @tgcv/api build
+    startCommand: node apps/api/dist/db/migrate-cli.js && node apps/api/dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: APP_PASSCODE
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
