@@ -49,13 +49,13 @@ fake R2, script not kept in the repo.
 
 | Done | Item | Evidence |
 | --- | --- | --- |
-| [x] | Files, Photos, Videos, Zipped tabs | `components.test.tsx` > "Tabs", "FileList", "MediaGrid", "BrowseStatus", passed via `./scripts/check.sh` (local; CI not run yet for this card); browser run |
-| [x] | Upload flow with browser chunking | `lib/upload.test.ts`, `queue.test.ts`, passed via `./scripts/check.sh` (local; CI not run yet for this card); browser run uploaded a 45 MB file in chunks and downloaded the same bytes |
-| [x] | Thumbnails loaded from R2 | `lib/thumbnail.test.ts`, `app.test.ts` > "thumbnails", passed via `./scripts/check.sh` (local; CI not run yet for this card); browser run against a fake R2. Not tried against R2 |
-| [x] | Passcode sign-in screen; `/api/*` Next rewrite to the API | `lib/api.test.ts`, `next-config.test.ts`, `components.test.tsx` > "LoginScreen", passed via `./scripts/check.sh` (local; CI not run yet for this card); browser run |
-| [x] | Browser SHA-256 (skip exact duplicates) and WebP thumbnails (max 400 px), JPEG where WebP cannot be encoded | `lib/upload.test.ts` > "hashBlob", "sends the SHA-256 and uploads nothing for a duplicate", `thumbnail.test.ts`, passed via `./scripts/check.sh` (local; CI not run yet for this card); JPEG fallback run in Chrome with a Safari-like canvas. Not tried in Safari |
+| [x] | Files, Photos, Videos, Zipped tabs | `components.test.tsx` > "Tabs", "FileList", "MediaGrid", "BrowseStatus", passed via `./scripts/check.sh` (CI run 51788293002, PR 3, job `check`: success); browser run |
+| [x] | Upload flow with browser chunking | `lib/upload.test.ts`, `queue.test.ts`, passed via `./scripts/check.sh` (CI run 51788293002, PR 3, job `check`: success); browser run uploaded a 45 MB file in chunks and downloaded the same bytes |
+| [x] | Thumbnails loaded from R2 | `lib/thumbnail.test.ts`, `app.test.ts` > "thumbnails", passed via `./scripts/check.sh` (CI run 51788293002, PR 3, job `check`: success); browser run against a fake R2. Not tried against R2 |
+| [x] | Passcode sign-in screen; `/api/*` Next rewrite to the API | `lib/api.test.ts`, `next-config.test.ts`, `components.test.tsx` > "LoginScreen", passed via `./scripts/check.sh` (CI run 51788293002, PR 3, job `check`: success); browser run |
+| [x] | Browser SHA-256 (skip exact duplicates) and WebP thumbnails (max 400 px), JPEG where WebP cannot be encoded | `lib/upload.test.ts` > "hashBlob", "sends the SHA-256 and uploads nothing for a duplicate", `thumbnail.test.ts`, passed via `./scripts/check.sh` (CI run 51788293002, PR 3, job `check`: success); JPEG fallback run in Chrome with a Safari-like canvas. Not tried in Safari |
 | [x] | Mobile-first dark mode, clean photo grid, drag-and-drop multi-file uploader | Browser run: no horizontal scroll at either width; a synthetic drop uploaded a file. Not tried on a phone |
-| [x] | Multi-select ZIP download in the browser (`fflate`) | `lib/zip.test.ts`, `components.test.tsx` > "SelectionBar", passed via `./scripts/check.sh` (local; CI not run yet for this card); browser run: ZIP contents matched by SHA-256 |
+| [x] | Multi-select ZIP download in the browser (`fflate`) | `lib/zip.test.ts`, `components.test.tsx` > "SelectionBar", passed via `./scripts/check.sh` (CI run 51788293002, PR 3, job `check`: success); browser run: ZIP contents matched by SHA-256 |
 
 ## CARD-006: browser face detection and People tab
 
@@ -64,7 +64,20 @@ and fake R2, face-api's own sample photos, script not kept in the repo.
 
 | Done | Item | Evidence |
 | --- | --- | --- |
-| [x] | Face embeddings computed in the browser (`@vladmandic/face-api`) | `lib/faces.test.ts`, `upload.test.ts`, `copy-models.test.ts`, passed via `./scripts/check.sh` (local; CI not run yet for this card); Chromium run: 3 faces in each of 3 photos, 128 numbers each. Not tried on a phone |
-| [x] | API stores vectors and clusters them | `apps/api/src/people.test.ts` on real Postgres, `packages/shared/src/faces.test.ts`, passed via `./scripts/check.sh` (local; CI not run yet for this card). Grouping accuracy on family photos is untested |
-| [x] | People tab with named clusters and a clean photo grid | `components/people.test.tsx`, passed via `./scripts/check.sh` (local; CI not run yet for this card); Chromium run: rename and merge |
-| [x] | Multi-select ZIP download from People (`fflate`) | `lib/zip.test.ts`, passed via `./scripts/check.sh` (local; CI not run yet for this card); Chromium run downloaded a ZIP from a person's photos |
+| [x] | Face embeddings computed in the browser (`@vladmandic/face-api`) | `lib/faces.test.ts`, `upload.test.ts`, `copy-models.test.ts`, passed via `./scripts/check.sh` (CI run 51788293002, PR 3, job `check`: success); Chromium run: 3 faces in each of 3 photos, 128 numbers each. Not tried on a phone |
+| [x] | API stores vectors and clusters them | `apps/api/src/people.test.ts` on real Postgres, `packages/shared/src/faces.test.ts`, passed via `./scripts/check.sh` (CI run 51788293002, PR 3, job `check`: success). Grouping accuracy on family photos is untested |
+| [x] | People tab with named clusters and a clean photo grid | `components/people.test.tsx`, passed via `./scripts/check.sh` (CI run 51788293002, PR 3, job `check`: success); Chromium run: rename and merge |
+| [x] | Multi-select ZIP download from People (`fflate`) | `lib/zip.test.ts`, passed via `./scripts/check.sh` (CI run 51788293002, PR 3, job `check`: success); Chromium run downloaded a ZIP from a person's photos |
+
+## Follow-ups (not started, owner decides)
+
+Found by the checkers. None blocks a first deploy.
+
+- Re-posting two identical face embeddings for one photo can put both on one person.
+- Face assignment follows detection order, not closest pair first.
+- No test covers the lock in `mergePeople` or the deleted-file filter in the centroid query.
+- No face backfill: photos uploaded before detection ran (or where it failed) get no faces.
+- People tiles show the whole photo, not a face crop.
+- A failed upload leaves a pending row and Telegram messages; nothing cleans them up.
+- A single download that fails shows the API's JSON error page.
+
