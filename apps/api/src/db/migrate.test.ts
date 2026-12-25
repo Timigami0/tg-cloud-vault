@@ -2,10 +2,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ClosableDb } from "./db.js";
 import { migrate, runMigrateCli } from "./migrate.js";
-import { createTestDb, type TestDb } from "./pglite-db.test-helper.js";
+import { createTestDb, } from "./test-server.test-helper.js";
 
-let db: TestDb;
+let db: ClosableDb;
 let dir: string;
 
 beforeEach(async () => {

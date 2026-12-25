@@ -36,12 +36,6 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
     devDependencies:
-      '@electric-sql/pglite':
-        specifier: 0.6.4
-        version: 0.6.4
-      '@electric-sql/pglite-pgvector':
-        specifier: 0.2.0
-        version: 0.2.0(@electric-sql/pglite@0.6.4)
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
@@ -74,14 +68,6 @@ packages:
 
   '@cacheable/utils@2.5.2':
     resolution: {integrity: sha512-tg+/fHidqcD3cDa1n3CzrGjCVL9UzxP4UORvMgNtR1qSa3k95v8qkD3JfigHJwkoyec3ewI4pDlSIvWbs709pQ==}
-
-  '@electric-sql/pglite-pgvector@0.2.0':
-    resolution: {integrity: sha512-hxe3TALnZek72lDKIeCstM1PJ+/8Jv/rhRYwhO+P4hBJELJzBGqkbOipgZNxfGhEqu46uRHLl2dmVydl1xhLlQ==}
-    peerDependencies:
-      '@electric-sql/pglite': 0.6.4
-
-  '@electric-sql/pglite@0.6.4':
-    resolution: {integrity: sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ==}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -1294,12 +1280,6 @@ snapshots:
     dependencies:
       hashery: 3.0.6
       keyv: 5.6.0
-
-  '@electric-sql/pglite-pgvector@0.2.0(@electric-sql/pglite@0.6.4)':
-    dependencies:
-      '@electric-sql/pglite': 0.6.4
-
-  '@electric-sql/pglite@0.6.4': {}
 
   '@emnapi/runtime@1.11.3':
     dependencies:

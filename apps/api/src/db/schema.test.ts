@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { ClosableDb } from "./db.js";
 import { migrate } from "./migrate.js";
-import { createTestDb, type TestDb } from "./pglite-db.test-helper.js";
+import { createTestDb, } from "./test-server.test-helper.js";
 
-let db: TestDb;
+let db: ClosableDb;
 
 beforeAll(async () => {
   db = await createTestDb();

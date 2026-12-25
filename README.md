@@ -14,3 +14,7 @@ pnpm install --frozen-lockfile
 ```
 
 `check.sh` runs the secret boundary gate on `apps/web` and `packages/shared`, typecheck, lint, tests and the builds.
+
+Tests need a real Postgres with pgvector. Set `TEST_DATABASE_URL` to a server whose user may create
+databases, or leave it unset and the tests start a throwaway cluster from the local install
+(Debian/Ubuntu: `postgresql-16-pgvector`; other layouts: set `PG_BIN` to the directory with `initdb`).
