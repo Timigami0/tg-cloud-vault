@@ -10,13 +10,14 @@ const LOCK = "SELECT pg_advisory_xact_lock(7245002)";
 /** Below this distance, a face sent again is the one already stored. */
 const SAME_FACE_DISTANCE = 1e-6;
 
-async function nearestPeople(tx: Db, vector: string) {
+async function nearestPeople(tx: Db, vector: string, taken: string[]) {
   return tx.query<{ id: string; distance: number }>(
     `SELECT faces.person_id AS id, (avg(faces.embedding) <-> $1::vector)::float8 AS distance
        FROM faces JOIN files ON files.id = faces.file_id
       WHERE faces.person_id IS NOT NULL AND files.deleted_at IS NULL
+        AND faces.person_id <> ALL($2::uuid[])
       GROUP BY faces.person_id ORDER BY distance LIMIT 1`,
-    [vector],
+    [vector, taken],
   );
 }
 
@@ -49,15 +50,19 @@ export async function saveFaces(db: Db, fileId: string, faces: FaceInput[]): Pro
       [fileId],
     );
 
+    // Two faces in one photo are two people. A wrong split can be merged; a wrong join cannot
+    // be undone.
+    const taken = new Set(kept.filter((id) => id !== null));
     for (const [index, { box }] of faces.entries()) {
       const vector = vectors[index]!;
-      let person = kept[index] ?? choosePerson(await nearestPeople(tx, vector));
+      let person = kept[index] ?? choosePerson(await nearestPeople(tx, vector, [...taken]));
       if (!person) {
         const [row] = await tx.query<{ id: string }>(
           "INSERT INTO people DEFAULT VALUES RETURNING id",
         );
         person = row!.id;
       }
+      taken.add(person);
       await tx.query(
         `INSERT INTO faces (file_id, person_id, embedding, box_x, box_y, box_width, box_height)
          VALUES ($1, $2, $3::vector, $4, $5, $6, $7)`,

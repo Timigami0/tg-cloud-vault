@@ -135,6 +135,18 @@ describe("clustering", () => {
     expect(await personOf(await photoWith(face(0.98)))).not.toBe(await personOf(first));
   });
 
+  it("never gives two faces of one photo to the same person", async () => {
+    const first = await photoWith(face(0));
+    const both = await photoWith(face(0.1), { ...face(0.2), box: { ...alice.box, x: 50 } });
+    const [near, other] = (await assigned(both)).map((row) => row.person_id);
+    expect(near).toBe(await personOf(first));
+    expect(other).not.toBe(near);
+    // Sent in the other order, both keep who they had.
+    const before = await assigned(both);
+    await save(both, [{ ...face(0.2), box: { ...alice.box, x: 50 } }, face(0.1)]);
+    expect(await assigned(both)).toEqual(before);
+  });
+
   it("keeps the same people when the same faces are sent again", async () => {
     const id = await photoWith(alice, bob);
     const before = await assigned(id);
@@ -170,21 +182,17 @@ describe("clustering", () => {
 
 describe("GET /people", () => {
   it("counts faces and photos, gives a cover, and never an embedding", async () => {
-    const one = await photoWith(alice, face(0.1));
+    const one = await photoWith(alice, bob);
     const two = await photoWith(alice);
     await t.db.query(
       "INSERT INTO thumbnails (file_id, r2_key, width, height) VALUES ($1, 'thumbnails/x.webp', 1, 1)",
       [one],
     );
     const list = await people();
+    const cover = "https://r2.example.test/thumbnails/x.webp?get";
     expect(list).toEqual([
-      {
-        id: await personOf(two),
-        name: null,
-        faceCount: 3,
-        photoCount: 2,
-        thumbnailUrl: "https://r2.example.test/thumbnails/x.webp?get",
-      },
+      { id: await personOf(two), name: null, faceCount: 2, photoCount: 2, thumbnailUrl: cover },
+      { id: expect.any(String), name: null, faceCount: 1, photoCount: 1, thumbnailUrl: cover },
     ]);
   });
 
@@ -203,9 +211,9 @@ describe("GET /people", () => {
 
 describe("GET /people/:id/files", () => {
   it("pages through the person's photos, each once, without embeddings", async () => {
-    const ids = [await photoWith(alice, face(0.1)), await photoWith(alice), await photoWith(alice)];
+    const ids = [await photoWith(alice, bob), await photoWith(alice), await photoWith(alice)];
     await photoWith(bob);
-    const person = await personOf(ids[0]!);
+    const person = await personOf(ids[1]!);
     const first = await filesOf(person, "?limit=2");
     const second = await filesOf(person, `?limit=2&cursor=${first.nextCursor}`);
     expect([...first.files, ...second.files].map((file) => file.id)).toEqual([...ids].reverse());
