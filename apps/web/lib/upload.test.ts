@@ -148,4 +148,36 @@ describe("uploadFile", () => {
     }
     expect(log.filter((line) => line.startsWith("presign"))).toEqual([]);
   });
+
+  const hang = () => new Promise<never>(() => {});
+  const short = { decodeMs: 20, storeMs: 20 };
+
+  it("gives up on a thumbnail decode that hangs", async () => {
+    const { api, log } = fakeApi();
+    const result = await uploadFile(file("abc"), { api, makeThumbnail: hang, timeouts: short });
+    expect(result).toBe("done");
+    expect(log.filter((line) => line.startsWith("presign"))).toEqual([]);
+  });
+
+  it("gives up on a thumbnail PUT that hangs, and aborts it", async () => {
+    let signal: AbortSignal | undefined;
+    const putThumbnail = (_url: string, _body: Blob, given?: AbortSignal) => {
+      signal = given;
+      return hang();
+    };
+    const { api, log } = fakeApi({ putThumbnail });
+    expect(await uploadFile(file("abc"), { ...deps(api), timeouts: short })).toBe("done");
+    expect(signal?.aborted).toBe(true);
+    expect(log.filter((line) => line.startsWith("confirm"))).toEqual([]);
+  });
+
+  it("stops waiting for a thumbnail when aborted", async () => {
+    const abort = new AbortController();
+    const makeThumbnail = () => {
+      abort.abort();
+      return hang();
+    };
+    const { api } = fakeApi();
+    expect(await uploadFile(file("abc"), { api, makeThumbnail, signal: abort.signal })).toBe("done");
+  });
 });

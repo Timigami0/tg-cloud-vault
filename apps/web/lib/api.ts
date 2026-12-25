@@ -102,12 +102,13 @@ export function createApi({ fetch, apiBase, onUnauthorized }: Options) {
     },
     fetchContent: (path: string, signal?: AbortSignal) =>
       send(`${apiBase}${path}`, { method: "GET", credentials: "omit", signal }),
-    async putThumbnail(url: string, body: Blob) {
+    async putThumbnail(url: string, body: Blob, signal?: AbortSignal) {
       await send(url, {
         method: "PUT",
         credentials: "omit",
         headers: { "content-type": body.type },
         body,
+        signal,
       });
     },
   };

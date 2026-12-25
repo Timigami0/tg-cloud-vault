@@ -4,6 +4,7 @@ import type { Category, FileSummary } from "@tgcv/shared";
 import { LogOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, type Api } from "../lib/api";
+import { createBusy } from "../lib/busy";
 import { createLeaveGuard } from "../lib/leave-guard";
 import { createUploadQueue, isFinished } from "../lib/queue";
 import { makeThumbnail } from "../lib/thumbnail";
@@ -39,6 +40,7 @@ export function Library({ api, onSignedOut }: { api: Api; onSignedOut: () => voi
   const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState<FileSummary[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [tasks] = useState(() => createBusy(setBusy));
   const [error, setError] = useState<string | null>(null);
   const downloads = useRef(new AbortController());
   const [leaveGuard] = useState(createLeaveGuard);
@@ -71,19 +73,19 @@ export function Library({ api, onSignedOut }: { api: Api; onSignedOut: () => voi
     });
   };
 
-  async function run(label: string, action: () => Promise<void>) {
-    setBusy(label);
-    setError(null);
+  async function run(label: string, action: (progress: (label: string) => void) => Promise<void>) {
     try {
-      await action();
+      await tasks.run(label, (progress) => {
+        setError(null);
+        return action(progress);
+      });
     } catch (failure) {
       setError(message(failure));
     }
-    setBusy(null);
   }
 
   const download = (files: FileSummary[]) =>
-    run("Preparing download…", async () => {
+    run("Preparing download…", async (progress) => {
       if (files.length === 1) {
         const link = await api.downloadLink(files[0]!.id);
         leaveGuard.allow(() => window.location.assign(api.signedUrl(link.path)));
@@ -91,7 +93,7 @@ export function Library({ api, onSignedOut }: { api: Api; onSignedOut: () => voi
       }
       const zip = await buildZip(files, api, {
         signal: downloads.current.signal,
-        onProgress: (done) => setBusy(`Zipping ${done} of ${files.length}…`),
+        onProgress: (done) => progress(`Zipping ${done} of ${files.length}…`),
       });
       save(zip, "cloud-vault.zip");
     });
@@ -119,6 +121,7 @@ export function Library({ api, onSignedOut }: { api: Api; onSignedOut: () => voi
     api,
     version,
     deleted,
+    busy: busy !== null,
     selected: new Set(selection.keys()),
     onToggle: toggle,
     onDownload: (file: FileSummary) => void download([file]),

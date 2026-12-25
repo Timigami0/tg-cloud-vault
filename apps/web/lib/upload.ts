@@ -1,6 +1,7 @@
 import { MAX_FILE_SIZE_BYTES, Sha256 } from "@tgcv/shared";
 import { ApiError, type Api } from "./api";
 import type { Thumbnail } from "./thumbnail";
+import { within } from "./timeout";
 
 export type UploadApi = Pick<
   Api,
@@ -15,7 +16,11 @@ export interface UploadOptions {
   sleep?: (ms: number) => Promise<void>;
   onProgress?: (stage: Stage, fraction: number) => void;
   signal?: AbortSignal;
+  /** Limits for the optional work after the file is stored, so that one hang cannot stall. */
+  timeouts?: Partial<typeof TIMEOUTS>;
 }
+
+const TIMEOUTS = { decodeMs: 45_000, storeMs: 60_000 };
 
 const HASH_SLICE_BYTES = 4_000_000;
 const ATTEMPTS = 5;
@@ -65,8 +70,9 @@ async function withRetry(
 
 export async function uploadFile(
   file: File,
-  { api, makeThumbnail, sleep = wait, onProgress = () => {}, signal }: UploadOptions,
+  { api, makeThumbnail, sleep = wait, onProgress = () => {}, signal, timeouts }: UploadOptions,
 ): Promise<"done" | "duplicate"> {
+  const limits = { ...TIMEOUTS, ...timeouts };
   if (file.size === 0) throw new Error("This file is empty.");
   if (file.size > MAX_FILE_SIZE_BYTES) throw new Error("This file is larger than 2 GB.");
 
@@ -97,15 +103,22 @@ export async function uploadFile(
 
   onProgress("thumbnail", 1);
   // The file is stored by now, so a missing thumbnail is not a failed upload.
+  const store = new AbortController();
   try {
-    const thumbnail = await makeThumbnail(file);
+    const decoding = makeThumbnail(file);
+    const thumbnail = await within(decoding, limits.decodeMs, "thumbnail decode", signal);
     if (thumbnail) {
       const { blob, ...size } = thumbnail;
-      const { uploadUrl } = await api.thumbnailUpload(created.id, { ...size, size: blob.size });
-      await api.putThumbnail(uploadUrl, blob);
-      await api.thumbnailConfirm(created.id, size);
+      const send = async () => {
+        const { uploadUrl } = await api.thumbnailUpload(created.id, { ...size, size: blob.size });
+        await api.putThumbnail(uploadUrl, blob, store.signal);
+        store.signal.throwIfAborted();
+        await api.thumbnailConfirm(created.id, size);
+      };
+      await within(send(), limits.storeMs, "thumbnail upload", signal);
     }
   } catch (error) {
+    store.abort();
     console.warn("thumbnail skipped:", error);
   }
   return "done";

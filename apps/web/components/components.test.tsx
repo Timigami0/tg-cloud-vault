@@ -61,6 +61,15 @@ describe("FileList", () => {
       expect(page).toContain(`aria-label="${action} report.pdf"`);
     }
   });
+
+  it("disables the row actions while something else is running", () => {
+    const actions = (busy: boolean) =>
+      html(
+        <FileList files={[summary()]} {...selection} busy={busy} onDownload={none} onDelete={none} />,
+      ).match(/<button[^>]*disabled=""/g)?.length ?? 0;
+    expect(actions(true)).toBe(2);
+    expect(actions(false)).toBe(0);
+  });
 });
 
 describe("MediaGrid", () => {
