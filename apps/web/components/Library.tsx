@@ -4,6 +4,7 @@ import type { Category, FileSummary } from "@tgcv/shared";
 import { LogOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, type Api } from "../lib/api";
+import { createLeaveGuard } from "../lib/leave-guard";
 import { createUploadQueue, isFinished } from "../lib/queue";
 import { makeThumbnail } from "../lib/thumbnail";
 import { uploadFile } from "../lib/upload";
@@ -40,6 +41,7 @@ export function Library({ api, onSignedOut }: { api: Api; onSignedOut: () => voi
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const downloads = useRef(new AbortController());
+  const [leaveGuard] = useState(createLeaveGuard);
 
   // Each new file in the library reloads the listing.
   const version = items.filter((item) => item.stage === "done").length;
@@ -56,10 +58,9 @@ export function Library({ api, onSignedOut }: { api: Api; onSignedOut: () => voi
 
   useEffect(() => {
     if (!uploading) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [uploading]);
+    window.addEventListener("beforeunload", leaveGuard.warn);
+    return () => window.removeEventListener("beforeunload", leaveGuard.warn);
+  }, [uploading, leaveGuard]);
 
   const toggle = (file: FileSummary) => {
     setError(null);
@@ -85,7 +86,7 @@ export function Library({ api, onSignedOut }: { api: Api; onSignedOut: () => voi
     run("Preparing download…", async () => {
       if (files.length === 1) {
         const link = await api.downloadLink(files[0]!.id);
-        window.location.assign(api.signedUrl(link.path));
+        leaveGuard.allow(() => window.location.assign(api.signedUrl(link.path)));
         return;
       }
       const zip = await buildZip(files, api, {
