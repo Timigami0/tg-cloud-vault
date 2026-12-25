@@ -33,14 +33,14 @@ A row stays open until the Evidence column names a test plus the command or CI r
 
 | Done | Item | Evidence |
 | --- | --- | --- |
-| [ ] | API on Hono with zod input validation | |
-| [ ] | `sendDocument` and `getFile` streaming wrapper (mocked Telegram in tests) | |
-| [ ] | R2 presigned thumbnail upload | |
-| [ ] | Metadata endpoints | |
-| [ ] | Passcode sign-in (`APP_PASSCODE`) with HttpOnly signed session cookie (`SESSION_SECRET`) | |
-| [ ] | Short-lived signed URLs for direct chunk upload and download | |
-| [ ] | Exact duplicates found by SHA-256 | |
-| [ ] | Delete is soft (`deleted_at`), no Telegram `deleteMessage` | |
+| [x] | API on Hono with zod input validation | `app.test.ts` > "POST /files", "listing", "thumbnails", "errors", passed via `./scripts/check.sh` (local; CI not run yet for this card) |
+| [x] | `sendDocument` and `getFile` streaming wrapper (mocked Telegram in tests) | `telegram.test.ts`, `content.test.ts`, passed via `./scripts/check.sh` (local; CI not run yet for this card). Not tried against Telegram |
+| [x] | R2 presigned thumbnail upload | `storage.test.ts`, `app.test.ts` > "thumbnails", passed via `./scripts/check.sh` (local; CI not run yet for this card). Not tried against R2 |
+| [x] | Metadata endpoints | `app.test.ts` > "listing", "DELETE /files/:id", passed via `./scripts/check.sh` (local; CI not run yet for this card) |
+| [x] | Passcode sign-in (`APP_PASSCODE`) with HttpOnly signed session cookie (`SESSION_SECRET`) | `auth.test.ts`, `app.test.ts` > "access", "login limit", passed via `./scripts/check.sh` (local; CI not run yet for this card) |
+| [x] | Short-lived signed URLs for direct chunk upload and download | `auth.test.ts` > "signed paths", `app.test.ts` > "rejects a tampered, reused or expired signature", "round-trips a two-chunk file byte for byte", passed via `./scripts/check.sh` (local; CI not run yet for this card) |
+| [x] | Exact duplicates found by SHA-256 | `app.test.ts` > "returns the stored file instead of a duplicate", "does not count a pending, deleted or different-size file as a duplicate", passed via `./scripts/check.sh` (local; CI not run yet for this card) |
+| [x] | Delete is soft (`deleted_at`), no Telegram `deleteMessage` | `app.test.ts` > "soft-deletes: the row and chunks stay, and the file is gone everywhere", passed via `./scripts/check.sh` (local; CI not run yet for this card) |
 
 ## CARD-005: tabbed web UI
 

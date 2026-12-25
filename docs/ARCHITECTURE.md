@@ -38,6 +38,33 @@ The web app proxies `/api/*` to `apps/api` with a Next.js rewrite, so the sessio
 first-party. Chunk uploads and downloads do not go through Vercel: the browser calls `apps/api`
 directly with short-lived signed URLs.
 
+## API
+
+JSON errors are `{ "error": string }`. Response types are in `packages/shared/src/api-types.ts`.
+"Session" means the cookie, plus `Origin` equal to `WEB_ORIGIN` on anything but GET.
+
+| Route | Access | Result |
+| --- | --- | --- |
+| `GET /health` | open | `{ok: true}` |
+| `POST /auth/login` `{passcode}` | `Origin` | 204 and the cookie; 401; 429 after 10 failures in 15 min |
+| `POST /auth/logout`, `GET /auth/session` | session | 204; 200 |
+| `POST /files` `{fileName, mimeType, size, sha256}` | session | 201 with chunk URLs, or 200 `{duplicate}`; 413 over 2,000,000,000 bytes |
+| `PUT /files/:id/chunks/:index` (raw body) | signed URL, 2 h | `{index, complete}`; 503 with `Retry-After` beyond 4 uploads at once |
+| `GET /files?category=&limit=&cursor=` | session | complete files, newest first |
+| `GET /files/:id` | session | summary; 409 while pending |
+| `DELETE /files/:id` | session | 204, soft delete |
+| `POST /files/:id/download-link` | session | `{path, size, chunks}`, valid 5 min |
+| `GET /files/:id/content` | signed URL or session | the file as an attachment |
+| `POST /files/:id/thumbnail` | session | R2 PUT URL, WebP up to 200,000 bytes |
+| `POST /files/:id/thumbnail/confirm` | session | 204 |
+
+`chunkUploadUrls` and `path` are relative to the API's own address, not the `/api` proxy. A
+browser may see a network error in place of an early reply to an upload (the server stops reading
+an unwanted body after 0.5 s), so retry uploads: sending a stored chunk again is safe.
+
+A download that fails part way drops the connection, so it never looks complete. The SHA-256 of a
+file is what the browser claimed; the API does not recompute it.
+
 ## Access control
 
 - v1 is one shared family library, with no user accounts.
