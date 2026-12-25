@@ -88,17 +88,18 @@ export async function insertChunk(
 
 /**
  * Call after the chunk insert has committed: then whichever upload runs this last sees every
- * chunk. Returns whether the file is complete.
+ * chunk. Returns whether the file is complete, or undefined if it has been deleted.
  */
-export async function completeIfAllStored(db: Db, fileId: string): Promise<boolean> {
+export async function completeIfAllStored(db: Db, fileId: string): Promise<boolean | undefined> {
   await db.query(
     `UPDATE files SET status = 'complete'
-      WHERE id = $1 AND status = 'pending'
+      WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL
         AND chunk_count = (SELECT count(*) FROM file_chunks WHERE file_id = $1)`,
     [fileId],
   );
-  const [row] = await db.query<{ status: string }>("SELECT status FROM files WHERE id = $1", [fileId]);
-  return row?.status === "complete";
+  const sql = "SELECT status FROM files WHERE id = $1 AND deleted_at IS NULL";
+  const [row] = await db.query<{ status: string }>(sql, [fileId]);
+  return row && row.status === "complete";
 }
 
 export async function storedChunks(db: Db, fileId: string) {

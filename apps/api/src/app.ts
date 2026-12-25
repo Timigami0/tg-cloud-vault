@@ -23,6 +23,10 @@ export interface AppDeps {
   storage: Storage;
   config: Config;
   now?: () => number;
+  /** How long an upload may send nothing before it is aborted. */
+  uploadIdleMs?: number;
+  /** How long Telegram may send nothing before a download is aborted. */
+  downloadIdleMs?: number;
 }
 
 const MAX_JSON_BYTES = 64 * 1024;
@@ -30,6 +34,7 @@ const MAX_JSON_BYTES = 64 * 1024;
 const MAX_UPLOADS = 4;
 const UPLOAD_URL_SECONDS = 2 * 60 * 60;
 const DOWNLOAD_URL_SECONDS = 5 * 60;
+const IDLE_MS = 30_000;
 
 const credentials = z.object({ passcode: z.string().min(1).max(1024) });
 
@@ -77,7 +82,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 }
 
 async function json<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
-  const body = await readAtMost(c.req.raw.body, MAX_JSON_BYTES);
+  const body = await readAtMost(c.req.raw.body, MAX_JSON_BYTES, IDLE_MS);
   if (!body) throw new ApiError(413, "request body too large");
   let value: unknown;
   try {
@@ -104,7 +109,9 @@ function attachment(name: string): string {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
-export function createApp({ db, telegram, storage, config, now = Date.now }: AppDeps) {
+export function createApp(deps: AppDeps) {
+  const { db, telegram, storage, config, now = Date.now } = deps;
+  const { uploadIdleMs = IDLE_MS, downloadIdleMs = IDLE_MS } = deps;
   const app = new Hono();
   const limiter = new LoginLimiter();
   const uploads = new Map<string, Promise<unknown>>();
@@ -239,8 +246,11 @@ export function createApp({ db, telegram, storage, config, now = Date.now }: App
     const plan = planChunks(Number(file.size_bytes), file.chunk_size)[index];
     if (!plan || String(index) !== c.req.param("index")) throw notFound();
 
-    const done = async () =>
-      c.json({ index, complete: await files.completeIfAllStored(db, file.id) });
+    const done = async () => {
+      const complete = await files.completeIfAllStored(db, file.id);
+      if (complete === undefined) throw notFound();
+      return c.json({ index, complete });
+    };
 
     // One upload per chunk at a time. A second request waits, then finds the chunk stored, or
     // does the upload itself if the first one failed.
@@ -264,8 +274,8 @@ export function createApp({ db, telegram, storage, config, now = Date.now }: App
 
     const store = async () => {
       if (await files.hasChunk(db, file.id, index)) return;
-      const data = await readAtMost(c.req.raw.body, plan.size).catch(() => {
-        throw new ApiError(400, "upload interrupted");
+      const data = await readAtMost(c.req.raw.body, plan.size, uploadIdleMs).catch((error) => {
+        throw error instanceof ApiError ? error : new ApiError(400, "upload interrupted");
       });
       if (data?.length !== plan.size) throw new ApiError(400, "wrong chunk size");
       const name = chunkFileName(file.file_name, index, file.chunk_count);
@@ -331,7 +341,7 @@ export function createApp({ db, telegram, storage, config, now = Date.now }: App
 
     const chunks = await files.storedChunks(db, file.id);
     if (chunks.length !== file.chunk_count) throw new Error(`file ${file.id} has missing chunks`);
-    return c.body(await contentStream(telegram, chunks), 200, headers);
+    return c.body(await contentStream(telegram, chunks, downloadIdleMs), 200, headers);
   });
 
   app.post("/files/:id/thumbnail", session, async (c) => {

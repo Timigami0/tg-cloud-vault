@@ -269,6 +269,26 @@ describe("PUT /files/:id/chunks/:index", () => {
     expect(t.telegram.names).toEqual([]);
   });
 
+  it("never allocates more than the planned chunk size for a longer body", async () => {
+    const planned = 3_000_001;
+    const { chunkUploadUrls } = await t.create(new Uint8Array(planned));
+    const allocate = vi.spyOn(Buffer, "allocUnsafe");
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(planned + 100_000));
+        controller.close();
+      },
+    });
+    const response = await fetch(`${t.base}${chunkUploadUrls[0]}`, {
+      method: "PUT",
+      body,
+      duplex: "half",
+    } as RequestInit);
+    expect(response.status).toBe(400);
+    const large = allocate.mock.calls.map(([size]) => size).filter((size) => size > 1_000_000);
+    expect(large).toEqual([planned]);
+  });
+
   it("rejects a tampered, reused or expired signature", async () => {
     const data = new Uint8Array(20_000_001);
     const { id, chunkUploadUrls } = await t.create(data);

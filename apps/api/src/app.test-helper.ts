@@ -38,7 +38,7 @@ export class FakeTelegram implements Telegram {
   /** Set to make uploads wait or fail. */
   beforeSend: () => Promise<void> = async () => {};
   /** Set to replace the download of a document. */
-  download?: (fileId: string) => Promise<ReadableStream<Uint8Array>>;
+  download?: (fileId: string, signal?: AbortSignal) => Promise<ReadableStream<Uint8Array>>;
 
   async sendDocument(data: Uint8Array, fileName: string) {
     this.names.push(fileName);
@@ -48,9 +48,9 @@ export class FakeTelegram implements Telegram {
     return { messageId: this.names.length, fileId };
   }
 
-  async getFileStream(fileId: string) {
+  async getFileStream(fileId: string, signal?: AbortSignal) {
     this.fetched.push(fileId);
-    if (this.download) return this.download(fileId);
+    if (this.download) return this.download(fileId, signal);
     const data = this.documents.get(fileId);
     if (!data) throw new Error(`no document ${fileId}`);
     return streamOf(data);
@@ -74,7 +74,7 @@ export const fakeStorage: Storage = {
 
 export const sha256 = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex");
 
-export async function startApp() {
+export async function startApp(idle: { uploadIdleMs?: number; downloadIdleMs?: number } = {}) {
   const db: ClosableDb = await createTestDb();
   await migrate(db);
   const clock = { offset: 0 };
@@ -85,6 +85,7 @@ export async function startApp() {
     storage: fakeStorage,
     config: testConfig,
     now: () => Date.now() + clock.offset,
+    ...idle,
   });
   let server!: ReturnType<typeof serve>;
   const port = await new Promise<number>((resolve) => {
