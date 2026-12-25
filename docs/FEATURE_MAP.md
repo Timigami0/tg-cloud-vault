@@ -11,6 +11,7 @@
 | R2 presigned URLs | `apps/api/src/storage.ts` | `apps/api/src/storage.test.ts` | done; not tried against R2 |
 | Chunk upload, duplicate skip, listing, soft delete, thumbnail record | `apps/api/src/app.ts`, `apps/api/src/files.ts` | `apps/api/src/app.test.ts` | done |
 | Streaming download | `apps/api/src/content.ts` | `apps/api/src/content.test.ts` | done |
+| Idle timeouts for uploads and downloads | `apps/api/src/timeout.ts`, `apps/api/src/http.ts`, `apps/api/src/content.ts` | `apps/api/src/timeouts.test.ts` | done |
 | Render blueprint and deploy steps | `render.yaml`, `docs/DEPLOY.md` | build and start commands run locally | not deployed |
 | Web placeholder page | `apps/web/app/` | none (built by `check.sh`) | placeholder |
 | MIME classifier | `packages/shared/src/mime.ts` | `packages/shared/src/mime.test.ts` | done |

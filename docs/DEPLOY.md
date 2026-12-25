@@ -74,5 +74,7 @@ The web app (CARD-005) will need the API's address as `NEXT_PUBLIC_API_BASE_URL`
 - Free Render services sleep when idle, so the first request afterwards is slow.
 - Changing `APP_PASSCODE` signs everyone out. Changing `SESSION_SECRET` also voids all upload and
   download links.
-- Signing out removes the cookie from that browser only. If a device is lost, change the
-  passcode.
+- Signing out removes the cookie from that browser only.
+- If a device is lost, change **both** `APP_PASSCODE` and `SESSION_SECRET`. A new passcode alone
+  signs everyone out, but upload and download links already issued keep working until they expire
+  (up to 2 hours).

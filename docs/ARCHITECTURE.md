@@ -62,6 +62,11 @@ JSON errors are `{ "error": string }`. Response types are in `packages/shared/sr
 browser may see a network error in place of an early reply to an upload (the server stops reading
 an unwanted body after 0.5 s), so retry uploads: sending a stored chunk again is safe.
 
+An upload that sends nothing for 30 s is aborted with 408 and frees its slot. A download is aborted
+when Telegram sends nothing for 30 s; the 30 s rule puts no cap on total time, and waiting
+for a slow client does not count. Deleting a file while a chunk is in flight leaves it pending, and
+that upload answers 404.
+
 A download that fails part way drops the connection, so it never looks complete. The SHA-256 of a
 file is what the browser claimed; the API does not recompute it.
 
