@@ -25,17 +25,22 @@ A row stays open until the Evidence column names a test plus the command or CI r
 
 | Done | Item | Evidence |
 | --- | --- | --- |
-| [x] | Schema for `files`, `file_chunks`, `thumbnails`, `faces` (vector), `people` | `apps/api/src/db/schema.test.ts` > "schema" (real Postgres 16 with pgvector), passed via `./scripts/check.sh` (local) |
-| [x] | Schema validation and unit tests | `schema.test.ts`, `migrate.test.ts`, `db.test.ts`: `./scripts/check.sh` exit 0, 98 tests passed (local; CI not run yet for this card) |
+| [x] | Schema for `files`, `file_chunks`, `thumbnails`, `faces` (vector), `people` | `apps/api/src/db/schema.test.ts` > "schema" on real Postgres 16 with pgvector, passed via `./scripts/check.sh` (local) |
+| [x] | `files.sha256`, soft delete (`deleted_at`), partial listing index | `schema.test.ts` > "soft-deletes a file and keeps its row and chunks", "allows two files with the same hash", "has the listing and face indexes" (local) |
+| [x] | Migration runner and schema unit tests | `migrate.test.ts`, `db.test.ts`, `test-server.test.ts`: `pnpm install --frozen-lockfile && ./scripts/check.sh` exit 0, 107 tests passed (local; CI not run yet for this card) |
 
 ## CARD-004: API upload and stream proxy
 
 | Done | Item | Evidence |
 | --- | --- | --- |
+| [ ] | API on Hono with zod input validation | |
 | [ ] | `sendDocument` and `getFile` streaming wrapper (mocked Telegram in tests) | |
 | [ ] | R2 presigned thumbnail upload | |
 | [ ] | Metadata endpoints | |
-| [ ] | Access control as in the architecture (pending owner approval) | |
+| [ ] | Passcode sign-in (`APP_PASSCODE`) with HttpOnly signed session cookie (`SESSION_SECRET`) | |
+| [ ] | Short-lived signed URLs for direct chunk upload and download | |
+| [ ] | Exact duplicates found by SHA-256 | |
+| [ ] | Delete is soft (`deleted_at`), no Telegram `deleteMessage` | |
 
 ## CARD-005: tabbed web UI
 
@@ -44,11 +49,16 @@ A row stays open until the Evidence column names a test plus the command or CI r
 | [ ] | Files, Photos, Videos, Zipped tabs | |
 | [ ] | Upload flow with browser chunking | |
 | [ ] | Thumbnails loaded from R2 | |
+| [ ] | Passcode sign-in screen; `/api/*` Next rewrite to the API | |
+| [ ] | Browser SHA-256 (skip exact duplicates) and WebP thumbnails (max 400 px) | |
+| [ ] | Mobile-first dark mode, clean photo grid, drag-and-drop multi-file uploader | |
+| [ ] | Multi-select ZIP download in the browser (`fflate`) | |
 
 ## CARD-006: browser face detection and People tab
 
 | Done | Item | Evidence |
 | --- | --- | --- |
-| [ ] | Face embeddings computed in the browser (face-api.js) | |
+| [ ] | Face embeddings computed in the browser (`@vladmandic/face-api`) | |
 | [ ] | API stores vectors and clusters them | |
-| [ ] | People tab with named clusters | |
+| [ ] | People tab with named clusters and a clean photo grid | |
+| [ ] | Multi-select ZIP download from People (`fflate`) | |
