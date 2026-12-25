@@ -3,6 +3,7 @@
 - Tasks come from `tasks/BACKLOG.md`.
 - One branch per task, or per small batch of related tasks.
 - Tests first.
+- Use pnpm (`pnpm install --frozen-lockfile`), never npm or yarn.
 - Run `./scripts/check.sh` before every push.
 - Merge only after green CI. Use merge commits. Never rebase, never force-push, never push to main.
 - No secrets in the repo. `apps/web` never holds server secrets.

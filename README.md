@@ -5,10 +5,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [tasks/BACKLOG.md](tasks/BA
 
 ## Check
 
-Needs Node 22 (see `.nvmrc`).
+Needs Node 22 (see `.nvmrc`) and pnpm (the version in `package.json`, via corepack).
 
 ```sh
-npm ci
+corepack enable
+pnpm install --frozen-lockfile
 ./scripts/check.sh
 ```
 

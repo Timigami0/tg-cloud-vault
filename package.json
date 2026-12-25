@@ -2,17 +2,13 @@
   "name": "tg-cloud-vault",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "packages/shared",
-    "apps/api",
-    "apps/web"
-  ],
+  "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22.13.0"
   },
   "scripts": {
-    "build": "npm run build -w @tgcv/shared && npm run build -w @tgcv/api && npm run build -w @tgcv/web",
-    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
+    "build": "pnpm --filter @tgcv/shared build && pnpm --filter @tgcv/api build && pnpm --filter @tgcv/web build",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r run typecheck",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
     "check": "./scripts/check.sh"

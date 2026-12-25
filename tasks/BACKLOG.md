@@ -6,7 +6,7 @@ A row stays open until the Evidence column names a test plus the command or CI r
 
 | Done | Item | Evidence |
 | --- | --- | --- |
-| [x] | npm workspaces: `apps/web`, `apps/api`, `packages/shared` | `npm ci && ./scripts/check.sh` exit 0 (local) |
+| [x] | pnpm workspaces (switched from npm): `apps/web`, `apps/api`, `packages/shared` | `pnpm install --frozen-lockfile && ./scripts/check.sh` exit 0 (local) |
 | [x] | Boundary gate blocks the three server secret names in `apps/web` and `packages/shared` | `scripts/check-boundary.test.ts` > "check-boundary.sh", passed via `./scripts/check.sh` |
 | [x] | API `GET /health` on `PORT` (default 8080) | `apps/api/src/app.test.ts` > "answers GET /health", "resolvePort", passed via `./scripts/check.sh` |
 | [x] | `scripts/check.sh` runs gate, typecheck, lint, tests, builds | `./scripts/check.sh` exit 0 (local) |
@@ -19,7 +19,7 @@ A row stays open until the Evidence column names a test plus the command or CI r
 | --- | --- | --- |
 | [x] | Pure MIME classifier: photos, videos, zipped, files | `packages/shared/src/mime.test.ts` > "classifyMime", passed via `./scripts/check.sh` (local) |
 | [x] | Chunk split and manifest for files over 20 MB | `packages/shared/src/chunking.test.ts` > "planChunks", "chunkFileName", "buildManifest", "validateManifest", passed via `./scripts/check.sh` (local) |
-| [x] | Unit tests in `packages/shared` | `npx vitest run packages/shared`: 40 passed; `./scripts/check.sh` exit 0 (local) |
+| [x] | Unit tests in `packages/shared` | `pnpm exec vitest run packages/shared`: 40 passed; `./scripts/check.sh` exit 0 (local) |
 
 ## CARD-003: Postgres and pgvector schema
 
