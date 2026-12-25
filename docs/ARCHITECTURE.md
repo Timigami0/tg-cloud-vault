@@ -50,3 +50,6 @@ Keep this list up to date. New ones need the owner's approval.
 | `typescript-eslint` | Lint TypeScript |
 | `globals` | Global variable lists for the ESLint config |
 | `@types/node` | Node types (major matches Node 22) |
+| `pg` | Postgres client for `apps/api` |
+| `@types/pg` | Types for `pg` |
+| `@electric-sql/pglite`, `@electric-sql/pglite-pgvector` | In-memory Postgres with pgvector, tests only |

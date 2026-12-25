@@ -25,8 +25,8 @@ A row stays open until the Evidence column names a test plus the command or CI r
 
 | Done | Item | Evidence |
 | --- | --- | --- |
-| [ ] | Schema for `files`, `file_chunks`, `thumbnails`, `faces` (vector), `people` | |
-| [ ] | Schema validation and unit tests | |
+| [x] | Schema for `files`, `file_chunks`, `thumbnails`, `faces` (vector), `people` | `apps/api/src/db/schema.test.ts` > "schema" (PGlite with pgvector), passed via `./scripts/check.sh` (local) |
+| [x] | Schema validation and unit tests | `schema.test.ts`, `migrate.test.ts`, `db.test.ts`: `./scripts/check.sh` exit 0, 95 tests passed (local; CI not run yet for this card) |
 
 ## CARD-004: API upload and stream proxy
 
