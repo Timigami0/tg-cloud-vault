@@ -7,7 +7,7 @@ A row stays open until the Evidence column names a test plus the command or CI r
 | Done | Item | Evidence |
 | --- | --- | --- |
 | [x] | pnpm workspaces (switched from npm): `apps/web`, `apps/api`, `packages/shared` | `pnpm install --frozen-lockfile && ./scripts/check.sh` exit 0 (local) |
-| [x] | Boundary gate blocks the three server secret names in `apps/web` and `packages/shared` | `scripts/check-boundary.test.ts` > "check-boundary.sh", passed via `./scripts/check.sh` |
+| [x] | Boundary gate blocks the five server secret names in `apps/web` and `packages/shared` | `scripts/check-boundary.test.ts` > "check-boundary.sh", passed via `./scripts/check.sh` |
 | [x] | API `GET /health` on `PORT` (default 8080) | `apps/api/src/app.test.ts` > "answers GET /health", "resolvePort", passed via `./scripts/check.sh` |
 | [x] | `scripts/check.sh` runs gate, typecheck, lint, tests, builds | `./scripts/check.sh` exit 0 (local) |
 | [x] | CLAUDE.md, architecture, feature map, backlog, env examples | `git show --stat 72f3126` |

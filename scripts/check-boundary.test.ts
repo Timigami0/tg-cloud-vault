@@ -6,7 +6,13 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "check-boundary.sh");
-const names = ["TELEGRAM_BOT_TOKEN", "R2_SECRET_ACCESS_KEY", "DATABASE_URL"];
+const names = [
+  "TELEGRAM_BOT_TOKEN",
+  "R2_SECRET_ACCESS_KEY",
+  "DATABASE_URL",
+  "APP_PASSCODE",
+  "SESSION_SECRET",
+];
 
 let dir: string;
 
