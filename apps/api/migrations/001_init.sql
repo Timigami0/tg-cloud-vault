@@ -10,10 +10,16 @@ CREATE TABLE files (
   chunk_size  integer NOT NULL CHECK (chunk_size BETWEEN 1 AND 20000000),
   chunk_count integer NOT NULL CHECK (chunk_count > 0),
   status      text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'complete')),
-  created_at  timestamptz NOT NULL DEFAULT now()
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  -- Computed in the browser to skip exact duplicates. Not unique: the API decides.
+  sha256      text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+  -- Soft delete only: the Telegram messages are kept.
+  deleted_at  timestamptz
 );
 
-CREATE INDEX files_category_created_at_idx ON files (category, created_at DESC, id);
+CREATE INDEX files_category_created_at_idx ON files (category, created_at DESC, id)
+  WHERE deleted_at IS NULL;
+CREATE INDEX files_sha256_idx ON files (sha256);
 
 CREATE TABLE file_chunks (
   file_id             uuid NOT NULL REFERENCES files (id) ON DELETE CASCADE,

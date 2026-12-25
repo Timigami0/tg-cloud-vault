@@ -20,6 +20,8 @@ afterAll(async () => {
 
 const embedding = (size: number) => JSON.stringify(Array.from({ length: size }, () => 0.5));
 
+const SHA = "0123456789abcdef".repeat(4);
+
 async function insert(table: string, row: Record<string, unknown>) {
   const columns = Object.keys(row);
   const values = columns.map((_, i) => `$${i + 1}`);
@@ -38,6 +40,7 @@ const file = (extra: Record<string, unknown> = {}) =>
     size_bytes: 10,
     chunk_size: 10,
     chunk_count: 1,
+    sha256: SHA,
     ...extra,
   });
 
@@ -95,7 +98,8 @@ describe("schema", () => {
       ],
       files: [
         "id uuid", "file_name text", "mime_type text", "category text", "size_bytes bigint",
-        "chunk_size integer", "chunk_count integer", "status text", ts,
+        "chunk_size integer", "chunk_count integer", "status text", ts, "sha256 text",
+        "deleted_at timestamp with time zone null",
       ],
       people: ["id uuid", "name text null", ts],
       thumbnails: ["file_id uuid", "r2_key text", "width integer", "height integer", ts],
@@ -108,7 +112,9 @@ describe("schema", () => {
       "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'",
     );
     const defs = rows.map((row) => row.indexdef.replace(/^.* USING btree /, ""));
-    expect(defs).toContain("(category, created_at DESC, id)");
+    expect(defs).toContain("(category, created_at DESC, id) WHERE (deleted_at IS NULL)");
+    expect(defs).toContain("(sha256)");
+    expect(rows.map((row) => row.indexdef).filter((def) => /UNIQUE.*sha256/.test(def))).toEqual([]);
     expect(defs).toContain("(person_id)");
     expect(defs).toContain("(file_id)");
   });
@@ -138,8 +144,27 @@ describe("schema", () => {
     ["a chunk size over 20 MB", { chunk_size: 20_000_001 }],
     ["zero chunks", { chunk_count: 0 }],
     ["an unknown status", { status: "done" }],
+    ["no hash", { sha256: null }],
+    ["a short hash", { sha256: "a".repeat(63) }],
+    ["a long hash", { sha256: "a".repeat(65) }],
+    ["an uppercase hash", { sha256: "A".repeat(64) }],
+    ["a non-hex hash", { sha256: "g".repeat(64) }],
   ])("rejects a file with %s", async (_name, bad) => {
     await expect(file(bad)).rejects.toThrow(/constraint/);
+  });
+
+  it("soft-deletes a file and keeps its row and chunks", async () => {
+    const created = await file();
+    expect(created.deleted_at).toBeNull();
+    await chunk(created.id);
+    await db.query("UPDATE files SET deleted_at = now() WHERE id = $1", [created.id]);
+    expect([await count("files"), await count("file_chunks")]).toEqual([1, 1]);
+  });
+
+  it("allows two files with the same hash", async () => {
+    await file();
+    await file();
+    expect(await count("files")).toBe(2);
   });
 
   it.each([
