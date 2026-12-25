@@ -11,7 +11,7 @@ A row stays open until the Evidence column names a test plus the command or CI r
 | [x] | API `GET /health` on `PORT` (default 8080) | `apps/api/src/app.test.ts` > "answers GET /health", "resolvePort", passed via `./scripts/check.sh` |
 | [x] | `scripts/check.sh` runs gate, typecheck, lint, tests, builds | `./scripts/check.sh` exit 0 (local) |
 | [x] | CLAUDE.md, architecture, feature map, backlog, env examples | `git show --stat 72f3126` |
-| [ ] | CI runs `check.sh` green on the pull request | |
+| [x] | CI runs `check.sh` green on the pull request | [CI run 51779214619](https://github.com/Timigami0/tg-cloud-vault/actions/runs/51779214619), PR 1, job `check`: success |
 
 ## CARD-002: shared MIME classifier and chunking
 
