@@ -5,6 +5,7 @@ import { LogOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, type Api } from "../lib/api";
 import { createBusy } from "../lib/busy";
+import { detectFaces } from "../lib/faces";
 import { createLeaveGuard } from "../lib/leave-guard";
 import { createUploadQueue, isFinished } from "../lib/queue";
 import { makeThumbnail } from "../lib/thumbnail";
@@ -32,7 +33,7 @@ export function Library({ api, onSignedOut }: { api: Api; onSignedOut: () => voi
   const [tab, setTab] = useState<Category>("files");
   const [queue] = useState(() =>
     createUploadQueue((file, onProgress, signal) =>
-      uploadFile(file, { api, makeThumbnail, onProgress, signal }),
+      uploadFile(file, { api, makeThumbnail, detectFaces, onProgress, signal }),
     ),
   );
   const items = useSyncExternalStore(queue.subscribe, queue.items, queue.items);

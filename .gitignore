@@ -6,3 +6,4 @@ dist
 next-env.d.ts
 *.tsbuildinfo
 coverage
+apps/web/public/models/

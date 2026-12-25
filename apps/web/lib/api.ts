@@ -1,5 +1,6 @@
 import type {
-  Category, CreateFileResponse, DownloadLinkResponse, FileListResponse,
+  Category, CreateFileResponse, DownloadLinkResponse, FaceInput, FileListResponse,
+  PersonListResponse,
 } from "@tgcv/shared";
 
 export class ApiError extends Error {
@@ -94,6 +95,18 @@ export function createApi({ fetch, apiBase, onUnauthorized }: Options) {
       reply<{ uploadUrl: string }>("POST", `/files/${id}/thumbnail`, body),
     thumbnailConfirm: (id: string, body: ThumbnailSize) =>
       nothing("POST", `/files/${id}/thumbnail/confirm`, body),
+
+    saveFaces: (id: string, faces: FaceInput[]) =>
+      nothing("POST", `/files/${id}/faces`, { faces }),
+    people: () => reply<PersonListResponse>("GET", "/people"),
+    personFiles: (id: string, cursor?: string) =>
+      reply<FileListResponse>(
+        "GET",
+        `/people/${id}/files${cursor ? `?${new URLSearchParams({ cursor })}` : ""}`,
+      ),
+    renamePerson: (id: string, name: string | null) => nothing("PATCH", `/people/${id}`, { name }),
+    mergePeople: (id: string, sourceId: string) =>
+      nothing("POST", `/people/${id}/merge`, { sourceId }),
 
     /** A signed path on the API's own origin: the signature replaces the cookie. */
     signedUrl: (path: string) => `${apiBase}${path}`,

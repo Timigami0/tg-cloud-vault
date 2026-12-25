@@ -71,3 +71,24 @@ describe("createApi", () => {
     expect(calls[0]!.init.body).toBe('{"passcode":"test-passcode"}');
   });
 });
+
+describe("people requests", () => {
+  it("sends each to its route on /api", async () => {
+    const { api, calls } = setup(() => jsonResponse({ people: [], files: [], nextCursor: null }));
+    const face = { embedding: [0.5], box: { x: 1, y: 2, width: 3, height: 4 } };
+    await api.saveFaces("f1", [face]);
+    await api.people();
+    await api.personFiles("p1");
+    await api.personFiles("p1", "c u");
+    await api.renamePerson("p1", null);
+    await api.mergePeople("p1", "p2");
+    expect(calls.map(({ url, init }) => [init.method, url, init.body])).toEqual([
+      ["POST", "/api/files/f1/faces", JSON.stringify({ faces: [face] })],
+      ["GET", "/api/people", undefined],
+      ["GET", "/api/people/p1/files", undefined],
+      ["GET", "/api/people/p1/files?cursor=c+u", undefined],
+      ["PATCH", "/api/people/p1", JSON.stringify({ name: null })],
+      ["POST", "/api/people/p1/merge", JSON.stringify({ sourceId: "p2" })],
+    ]);
+  });
+});

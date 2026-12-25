@@ -1,18 +1,25 @@
-import { MAX_FILE_SIZE_BYTES, Sha256 } from "@tgcv/shared";
+import { MAX_FILE_SIZE_BYTES, Sha256, type FaceInput } from "@tgcv/shared";
 import { ApiError, type Api } from "./api";
 import type { Thumbnail } from "./thumbnail";
 import { within } from "./timeout";
 
 export type UploadApi = Pick<
   Api,
-  "createFile" | "putChunk" | "thumbnailUpload" | "putThumbnail" | "thumbnailConfirm"
+  | "createFile"
+  | "putChunk"
+  | "thumbnailUpload"
+  | "putThumbnail"
+  | "thumbnailConfirm"
+  | "saveFaces"
 >;
 
-export type Stage = "checking" | "uploading" | "thumbnail";
+export type Stage = "checking" | "uploading" | "thumbnail" | "faces";
 
 export interface UploadOptions {
   api: UploadApi;
   makeThumbnail: (file: File) => Promise<Thumbnail | null>;
+  /** Looks for faces in an image. */
+  detectFaces?: (file: File) => Promise<FaceInput[]>;
   sleep?: (ms: number) => Promise<void>;
   onProgress?: (stage: Stage, fraction: number) => void;
   signal?: AbortSignal;
@@ -20,7 +27,8 @@ export interface UploadOptions {
   timeouts?: Partial<typeof TIMEOUTS>;
 }
 
-const TIMEOUTS = { decodeMs: 45_000, storeMs: 60_000 };
+/** `facesMs` includes downloading the models the first time. */
+const TIMEOUTS = { decodeMs: 45_000, storeMs: 60_000, facesMs: 120_000 };
 
 const HASH_SLICE_BYTES = 4_000_000;
 const ATTEMPTS = 5;
@@ -70,7 +78,7 @@ async function withRetry(
 
 export async function uploadFile(
   file: File,
-  { api, makeThumbnail, sleep = wait, onProgress = () => {}, signal, timeouts }: UploadOptions,
+  { api, makeThumbnail, detectFaces, sleep = wait, onProgress = () => {}, signal, timeouts }: UploadOptions,
 ): Promise<"done" | "duplicate"> {
   const limits = { ...TIMEOUTS, ...timeouts };
   if (file.size === 0) throw new Error("This file is empty.");
@@ -120,6 +128,20 @@ export async function uploadFile(
   } catch (error) {
     store.abort();
     console.warn("thumbnail skipped:", error);
+  }
+
+  // Likewise for faces: the photo is in the library either way.
+  if (detectFaces && created.manifest.category === "photos" && !signal?.aborted) {
+    onProgress("faces", 1);
+    try {
+      const faces = await within(detectFaces(file), limits.facesMs, "face detection", signal);
+      if (faces.length > 0) {
+        const saving = api.saveFaces(created.id, faces);
+        await within(saving, limits.storeMs, "saving faces", signal);
+      }
+    } catch (error) {
+      console.warn("faces skipped:", error);
+    }
   }
   return "done";
 }

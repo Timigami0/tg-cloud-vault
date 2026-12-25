@@ -12,6 +12,7 @@ function describe({ stage, fraction, error }: UploadItem): string {
     checking: `Checking ${percent}`,
     uploading: `Uploading ${percent}`,
     thumbnail: "Making thumbnail",
+    faces: "Looking for faces",
     done: "Uploaded",
     duplicate: "Already in the library",
     error: error ?? "Failed",

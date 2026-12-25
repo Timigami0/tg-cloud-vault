@@ -37,6 +37,7 @@ function fakeApi(over: Partial<UploadApi> = {}) {
     },
     putThumbnail: async () => void log.push("put thumbnail"),
     thumbnailConfirm: async (id, body) => void log.push(`confirm ${body.contentType}`),
+    saveFaces: async (id, faces) => void log.push(`faces ${id} ${faces.length}`),
     ...over,
   };
   return { api, log, chunks };
@@ -179,5 +180,46 @@ describe("uploadFile", () => {
     };
     const { api } = fakeApi();
     expect(await uploadFile(file("abc"), { api, makeThumbnail, signal: abort.signal })).toBe("done");
+  });
+
+  const found = { embedding: [1], box: { x: 0, y: 0, width: 1, height: 1 } };
+  const detectFaces = vi.fn(async () => [found]);
+
+  it("saves the faces of an image after storing it", async () => {
+    const { api, log } = fakeApi();
+    const stages: string[] = [];
+    const result = await uploadFile(file("abc"), {
+      ...deps(api), detectFaces, onProgress: (stage) => stages.push(stage),
+    });
+    expect(result).toBe("done");
+    expect(log.at(-1)).toBe("faces new 1");
+    expect(stages.at(-1)).toBe("faces");
+  });
+
+  it("looks for faces only in images, and saves nothing when there are none", async () => {
+    const { api, log } = fakeApi();
+    const video = { ...api, createFile: async (input: Parameters<UploadApi["createFile"]>[0]) => {
+      const created = await api.createFile(input);
+      if ("manifest" in created) created.manifest.category = "videos";
+      return created;
+    } };
+    const detect = vi.fn(async () => [found]);
+    await uploadFile(file("abc"), { ...deps(video), detectFaces: detect });
+    expect(detect).not.toHaveBeenCalled();
+    await uploadFile(file("abc"), { ...deps(api), detectFaces: async () => [] });
+    expect(log.filter((line) => line.startsWith("faces"))).toEqual([]);
+  });
+
+  it("still succeeds when face detection or saving fails or hangs", async () => {
+    const fail = async () => {
+      throw new Error("nope");
+    };
+    const timeouts = { ...short, facesMs: 20 };
+    for (const [detect, over] of [
+      [fail, {}], [hang, {}], [detectFaces, { saveFaces: fail }], [detectFaces, { saveFaces: hang }],
+    ] as const) {
+      const options = { ...deps(fakeApi(over).api), detectFaces: detect, timeouts };
+      expect(await uploadFile(file("abc"), options)).toBe("done");
+    }
   });
 });
