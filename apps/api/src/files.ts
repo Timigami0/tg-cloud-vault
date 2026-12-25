@@ -42,11 +42,20 @@ export async function findDuplicate(db: Db, sha256: string, size: number) {
 /** Newest first. The id breaks ties, so a page never skips or repeats a file. */
 export async function listFiles(
   db: Db,
-  { category, limit, cursor }: { category?: Category; limit: number; cursor?: Cursor },
+  {
+    category,
+    personId,
+    limit,
+    cursor,
+  }: { category?: Category; personId?: string; limit: number; cursor?: Cursor },
 ): Promise<FileRow[]> {
   const params: unknown[] = [limit];
   let where = " AND f.status = 'complete'";
   if (category) where += ` AND f.category = $${params.push(category)}`;
+  if (personId) {
+    const person = `$${params.push(personId)}::uuid`;
+    where += ` AND EXISTS (SELECT 1 FROM faces WHERE file_id = f.id AND person_id = ${person})`;
+  }
   if (cursor) {
     const at = `timestamptz 'epoch' + $${params.push(cursor.createdUs)}::bigint * interval '1 microsecond'`;
     const id = `$${params.push(cursor.id)}::uuid`;

@@ -1,6 +1,8 @@
 import {
-  buildManifest, chunkFileName, MAX_FILE_SIZE_BYTES, planChunks,
+  buildManifest, chunkFileName, MAX_BOX_VALUE, MAX_EMBEDDING_VALUE, MAX_FACES_PER_FILE,
+  MAX_FILE_SIZE_BYTES, MAX_PERSON_NAME_LENGTH, EMBEDDING_LENGTH, planChunks,
   type CreateFileResponse, type DownloadLinkResponse, type FileListResponse,
+  type PersonListResponse,
 } from "@tgcv/shared";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -14,6 +16,7 @@ import { contentStream } from "./content.js";
 import type { Db } from "./db/db.js";
 import * as files from "./files.js";
 import { ApiError, notFound, readAtMost } from "./http.js";
+import * as people from "./people.js";
 import type { Storage } from "./storage.js";
 import { TelegramError, TelegramRateLimitError, type Telegram } from "./telegram.js";
 
@@ -30,6 +33,8 @@ export interface AppDeps {
 }
 
 const MAX_JSON_BYTES = 64 * 1024;
+/** 50 descriptors of 128 numbers are about 150 kB. */
+const MAX_FACES_JSON_BYTES = 512 * 1024;
 /** Each upload holds up to one chunk (20 MB) in memory, on a 512 MB host. */
 const MAX_UPLOADS = 4;
 const UPLOAD_URL_SECONDS = 2 * 60 * 60;
@@ -80,6 +85,30 @@ const thumbnailUpload = thumbnailSize.extend({
   size: z.number().int().min(1).max(200_000),
 });
 
+const boxValue = z.number().min(0).max(MAX_BOX_VALUE);
+const embeddingValue = z.number().min(-MAX_EMBEDDING_VALUE).max(MAX_EMBEDDING_VALUE);
+const newFaces = z.object({
+  faces: z
+    .array(
+      z.object({
+        embedding: z.array(embeddingValue).length(EMBEDDING_LENGTH),
+        box: z.object({ x: boxValue, y: boxValue, width: boxValue, height: boxValue }),
+      }),
+    )
+    .max(MAX_FACES_PER_FILE),
+});
+
+const personName = z.object({
+  name: z
+    .string()
+    .max(4096)
+    .transform((name) => Buffer.from(name).toString().replace(/\p{Cc}/gu, "").trim())
+    .refine((name) => name !== "" && [...name].length <= MAX_PERSON_NAME_LENGTH)
+    .nullable(),
+});
+
+const merge = z.object({ sourceId: uuid.transform((id) => id.toLowerCase()) });
+
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
@@ -87,8 +116,8 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   throw new ApiError(400, `invalid ${where}`);
 }
 
-async function json<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
-  const body = await readAtMost(c.req.raw.body, MAX_JSON_BYTES, IDLE_MS);
+async function json<T>(c: Context, schema: z.ZodType<T>, max = MAX_JSON_BYTES): Promise<T> {
+  const body = await readAtMost(c.req.raw.body, max, IDLE_MS);
   if (!body) throw new ApiError(413, "request body too large");
   let value: unknown;
   try {
@@ -99,10 +128,11 @@ async function json<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   return parse(schema, value);
 }
 
-function fileId(c: Context): string {
+/** The `:id` of a file or person route. */
+function routeId(c: Context): string {
   const result = uuid.safeParse(c.req.param("id"));
   if (!result.success) throw notFound();
-  return result.data;
+  return result.data.toLowerCase();
 }
 
 /** RFC 6266: a plain ASCII fallback, and the real name in the RFC 5987 form. */
@@ -247,7 +277,7 @@ export function createApp(deps: AppDeps) {
 
   app.put("/files/:id/chunks/:index", async (c) => {
     checkSignature(c, "PUT");
-    const file = await liveFile(fileId(c));
+    const file = await liveFile(routeId(c));
     const index = Number(c.req.param("index"));
     const plan = planChunks(Number(file.size_bytes), file.chunk_size)[index];
     if (!plan || String(index) !== c.req.param("index")) throw notFound();
@@ -297,32 +327,35 @@ export function createApp(deps: AppDeps) {
     return done();
   });
 
-  app.get("/files", session, async (c) => {
-    const query = parse(listQuery, c.req.query());
+  async function filePage(query: z.infer<typeof listQuery> & { personId?: string }) {
     // One extra row shows whether there is a next page.
     const rows = await files.listFiles(db, { ...query, limit: query.limit + 1 });
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
-    return c.json<FileListResponse>({
+    return {
       files: await Promise.all(page.map((row) => files.summarise(row, storage))),
       nextCursor:
         rows.length > query.limit && last
           ? Buffer.from(`${last.created_us}|${last.id}`).toString("base64url")
           : null,
-    });
-  });
+    } satisfies FileListResponse;
+  }
+
+  app.get("/files", session, async (c) =>
+    c.json(await filePage(parse(listQuery, c.req.query()))),
+  );
 
   app.get("/files/:id", session, async (c) =>
-    c.json(await files.summarise(await completeFile(fileId(c)), storage)),
+    c.json(await files.summarise(await completeFile(routeId(c)), storage)),
   );
 
   app.delete("/files/:id", session, async (c) => {
-    if (!(await files.softDelete(db, fileId(c)))) throw notFound();
+    if (!(await files.softDelete(db, routeId(c)))) throw notFound();
     return c.body(null, 204);
   });
 
   app.post("/files/:id/download-link", session, async (c) => {
-    const file = await completeFile(fileId(c));
+    const file = await completeFile(routeId(c));
     const chunks = await files.storedChunks(db, file.id);
     return c.json<DownloadLinkResponse>({
       path: signPath(config, "GET", `/files/${file.id}/content`, DOWNLOAD_URL_SECONDS, now()),
@@ -336,7 +369,7 @@ export function createApp(deps: AppDeps) {
     if (c.req.query("sig") === undefined) checkSession(c);
     else checkSignature(c, "GET");
 
-    const file = await completeFile(fileId(c));
+    const file = await completeFile(routeId(c));
     const headers = {
       "Content-Type": "application/octet-stream",
       "X-Content-Type-Options": "nosniff",
@@ -351,7 +384,7 @@ export function createApp(deps: AppDeps) {
   });
 
   app.post("/files/:id/thumbnail", session, async (c) => {
-    const id = fileId(c);
+    const id = routeId(c);
     const { contentType, size } = await json(c, thumbnailUpload);
     await liveFile(id);
     const uploadUrl = await storage.presignPut(thumbnailKey(id, contentType), contentType, size);
@@ -359,10 +392,42 @@ export function createApp(deps: AppDeps) {
   });
 
   app.post("/files/:id/thumbnail/confirm", session, async (c) => {
-    const id = fileId(c);
+    const id = routeId(c);
     const { width, height, contentType } = await json(c, thumbnailSize);
     await liveFile(id);
     await files.saveThumbnail(db, id, thumbnailKey(id, contentType), width, height);
+    return c.body(null, 204);
+  });
+
+  app.post("/files/:id/faces", session, async (c) => {
+    const { faces } = await json(c, newFaces, MAX_FACES_JSON_BYTES);
+    await people.saveFaces(db, routeId(c), faces);
+    return c.body(null, 204);
+  });
+
+  app.get("/people", session, async (c) =>
+    c.json<PersonListResponse>({ people: await people.listPeople(db, storage) }),
+  );
+
+  app.get("/people/:id/files", session, async (c) => {
+    const personId = routeId(c);
+    const { limit, cursor } = parse(listQuery, c.req.query());
+    if (!(await people.personExists(db, personId))) throw notFound();
+    return c.json(await filePage({ personId, limit, cursor }));
+  });
+
+  app.patch("/people/:id", session, async (c) => {
+    const id = routeId(c);
+    const { name } = await json(c, personName);
+    if (!(await people.renamePerson(db, id, name))) throw notFound();
+    return c.body(null, 204);
+  });
+
+  app.post("/people/:id/merge", session, async (c) => {
+    const id = routeId(c);
+    const { sourceId } = await json(c, merge);
+    if (sourceId === id) throw new ApiError(400, "cannot merge a person into themselves");
+    await people.mergePeople(db, id, sourceId);
     return c.body(null, 204);
   });
 
