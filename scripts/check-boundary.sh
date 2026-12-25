@@ -16,7 +16,7 @@ matches="$(mktemp)"
 trap 'rm -f "$matches"' EXIT
 
 status=0
-grep -rIn --null \
+grep -Rna --null \
   --exclude-dir=node_modules --exclude-dir=.next \
   -e TELEGRAM_BOT_TOKEN -e R2_SECRET_ACCESS_KEY -e DATABASE_URL \
   -- "$dir" >"$matches" || status=$?

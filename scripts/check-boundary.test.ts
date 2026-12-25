@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +40,20 @@ describe("check-boundary.sh", () => {
   it("finds a hit in a dotfile", () => {
     write(".env.local", "DATABASE_URL=test-fake-value\n");
     expect(run().status).toBe(1);
+  });
+
+  it("finds a hit in a file containing a NUL byte", () => {
+    write("app/blob.ts", "\0\nDATABASE_URL=test-fake-value\n");
+    const { status, output } = run();
+    expect(status).toBe(1);
+    expect(output).not.toContain("test-fake-value");
+  });
+
+  it("follows symlinks out of the directory", () => {
+    write("outside/secret.ts", "TELEGRAM_BOT_TOKEN\n");
+    mkdirSync(join(dir, "web"), { recursive: true });
+    symlinkSync(join(dir, "outside/secret.ts"), join(dir, "web/link.ts"));
+    expect(run(join(dir, "web")).status).toBe(1);
   });
 
   it("passes on a clean directory", () => {

@@ -12,4 +12,4 @@ npm ci
 ./scripts/check.sh
 ```
 
-`check.sh` runs the secret boundary gate on `apps/web`, typecheck, lint, tests and the builds.
+`check.sh` runs the secret boundary gate on `apps/web` and `packages/shared`, typecheck, lint, tests and the builds.

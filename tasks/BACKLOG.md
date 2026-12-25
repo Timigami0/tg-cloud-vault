@@ -7,10 +7,10 @@ A row stays open until the Evidence column names a test plus the command or CI r
 | Done | Item | Evidence |
 | --- | --- | --- |
 | [x] | npm workspaces: `apps/web`, `apps/api`, `packages/shared` | `npm ci && ./scripts/check.sh` exit 0 (local) |
-| [x] | Boundary gate blocks the three server secret names in `apps/web` | `scripts/check-boundary.test.ts` > "check-boundary.sh", passed via `./scripts/check.sh` |
+| [x] | Boundary gate blocks the three server secret names in `apps/web` and `packages/shared` | `scripts/check-boundary.test.ts` > "check-boundary.sh", passed via `./scripts/check.sh` |
 | [x] | API `GET /health` on `PORT` (default 8080) | `apps/api/src/app.test.ts` > "answers GET /health", "resolvePort", passed via `./scripts/check.sh` |
 | [x] | `scripts/check.sh` runs gate, typecheck, lint, tests, builds | `./scripts/check.sh` exit 0 (local) |
-| [x] | CLAUDE.md, architecture, feature map, backlog, env examples | files in repo |
+| [x] | CLAUDE.md, architecture, feature map, backlog, env examples | `git show --stat 72f3126` |
 | [ ] | CI runs `check.sh` green on the pull request | |
 
 ## CARD-002: shared MIME classifier and chunking
