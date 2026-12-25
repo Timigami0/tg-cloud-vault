@@ -124,7 +124,8 @@ export async function saveThumbnail(
 ): Promise<void> {
   await db.query(
     `INSERT INTO thumbnails (file_id, r2_key, width, height) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (file_id) DO UPDATE SET width = excluded.width, height = excluded.height`,
+     ON CONFLICT (file_id) DO UPDATE
+       SET r2_key = excluded.r2_key, width = excluded.width, height = excluded.height`,
     [fileId, key, width, height],
   );
 }

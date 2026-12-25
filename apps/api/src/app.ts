@@ -68,9 +68,15 @@ const listQuery = z.object({
 });
 
 const side = z.number().int().min(1).max(400);
-const thumbnailSize = z.object({ width: side, height: side });
+/** JPEG is for browsers that cannot encode WebP from a canvas. */
+const thumbnailType = z.enum(["image/webp", "image/jpeg"]);
+const thumbnailSize = z.object({
+  width: side,
+  height: side,
+  contentType: thumbnailType.default("image/webp"),
+});
 const thumbnailUpload = thumbnailSize.extend({
-  contentType: z.literal("image/webp"),
+  contentType: thumbnailType,
   size: z.number().int().min(1).max(200_000),
 });
 
@@ -348,19 +354,20 @@ export function createApp(deps: AppDeps) {
     const id = fileId(c);
     const { contentType, size } = await json(c, thumbnailUpload);
     await liveFile(id);
-    const uploadUrl = await storage.presignPut(thumbnailKey(id), contentType, size);
+    const uploadUrl = await storage.presignPut(thumbnailKey(id, contentType), contentType, size);
     return c.json({ uploadUrl });
   });
 
   app.post("/files/:id/thumbnail/confirm", session, async (c) => {
     const id = fileId(c);
-    const { width, height } = await json(c, thumbnailSize);
+    const { width, height, contentType } = await json(c, thumbnailSize);
     await liveFile(id);
-    await files.saveThumbnail(db, id, thumbnailKey(id), width, height);
+    await files.saveThumbnail(db, id, thumbnailKey(id, contentType), width, height);
     return c.body(null, 204);
   });
 
   return app;
 }
 
-const thumbnailKey = (id: string) => `thumbnails/${id.toLowerCase()}.webp`;
+const thumbnailKey = (id: string, contentType: z.infer<typeof thumbnailType>) =>
+  `thumbnails/${id.toLowerCase()}.${contentType === "image/jpeg" ? "jpg" : "webp"}`;

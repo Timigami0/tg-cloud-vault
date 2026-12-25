@@ -539,7 +539,25 @@ describe("thumbnails", () => {
     expect((await reply(t.api("GET", `/files/${id}`))).thumbnailUrl).toBe(files[0]!.thumbnailUrl);
   });
 
-  it("rejects anything but a small WebP", async () => {
+  it("takes a JPEG under a .jpg key, for browsers that cannot encode WebP", async () => {
+    const id = await t.seed(["x"], { category: "photos" });
+    const jpeg = { ...request, contentType: "image/jpeg" };
+    const response = await t.api("POST", `/files/${id}/thumbnail`, jpeg);
+    expect(await response.json()).toEqual({
+      uploadUrl: `https://r2.example.test/thumbnails/${id}.jpg?put&type=image/jpeg&size=200000`,
+    });
+    const confirm = (body: object) => t.api("POST", `/files/${id}/thumbnail/confirm`, body);
+    const size = { width: 40, height: 30 };
+    expect((await confirm({ ...size, contentType: "image/jpeg" })).status).toBe(204);
+    const stored = async () => (await t.db.query<{ r2_key: string }>("SELECT * FROM thumbnails"))[0]!.r2_key;
+    expect(await stored()).toBe(`thumbnails/${id}.jpg`);
+    // Without a type it is WebP, and the newest confirm decides the key.
+    expect((await confirm(size)).status).toBe(204);
+    expect(await stored()).toBe(`thumbnails/${id}.webp`);
+    expect((await confirm({ ...size, contentType: "image/png" })).status).toBe(400);
+  });
+
+  it("rejects anything but a small WebP or JPEG", async () => {
     const id = await t.seed(["x"]);
     for (const bad of [
       { width: 401 }, { height: 0 }, { width: 1.5 }, { contentType: "image/png" }, { size: 200_001 },
