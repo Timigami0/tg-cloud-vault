@@ -59,9 +59,12 @@ fake R2, script not kept in the repo.
 
 ## CARD-006: browser face detection and People tab
 
+Local Chromium run: headless, 375 px, production web build, real API and Postgres, fake Telegram
+and fake R2, face-api's own sample photos, script not kept in the repo.
+
 | Done | Item | Evidence |
 | --- | --- | --- |
-| [ ] | Face embeddings computed in the browser (`@vladmandic/face-api`) | |
-| [ ] | API stores vectors and clusters them | |
-| [ ] | People tab with named clusters and a clean photo grid | |
-| [ ] | Multi-select ZIP download from People (`fflate`) | |
+| [x] | Face embeddings computed in the browser (`@vladmandic/face-api`) | `lib/faces.test.ts`, `upload.test.ts`, `copy-models.test.ts`, passed via `./scripts/check.sh` (local; CI not run yet for this card); Chromium run: 3 faces in each of 3 photos, 128 numbers each. Not tried on a phone |
+| [x] | API stores vectors and clusters them | `apps/api/src/people.test.ts` on real Postgres, `packages/shared/src/faces.test.ts`, passed via `./scripts/check.sh` (local; CI not run yet for this card). Grouping accuracy on family photos is untested |
+| [x] | People tab with named clusters and a clean photo grid | `components/people.test.tsx`, passed via `./scripts/check.sh` (local; CI not run yet for this card); Chromium run: rename and merge |
+| [x] | Multi-select ZIP download from People (`fflate`) | `lib/zip.test.ts`, passed via `./scripts/check.sh` (local; CI not run yet for this card); Chromium run downloaded a ZIP from a person's photos |

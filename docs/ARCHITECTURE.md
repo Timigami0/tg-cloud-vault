@@ -32,6 +32,21 @@ Done in the browser, so the API never buffers a whole file:
 - Multi-select downloads as one ZIP, built with `fflate`.
 - Face embeddings (`@vladmandic/face-api`, 128 numbers). The backend only stores and clusters them.
 
+## Faces and people
+
+- After an image is stored, the browser detects faces on a copy of at most 1600 px. The library is
+  loaded by dynamic import on the first image. Its three models (SSD MobileNet V1, 68 landmarks,
+  recognition; about 12 MB) are copied from the package to `apps/web/public/models` before `dev`
+  and `build`, and served by the web app. Nothing comes from a CDN.
+- A failed or hung step (detection 120 s, thumbnail decode 45 s, each save 60 s) is skipped; the
+  upload still succeeds. A timeout cannot interrupt work that blocks the page.
+- A face joins the person whose centroid (`avg(embedding)`, over files not deleted) is nearest,
+  if within euclidean distance 0.55, else it starts a new person. Two faces in one photo never
+  join the same person.
+- Saving faces and merging run under one advisory lock. Sending a file's faces again keeps each
+  unchanged face with its person. Embeddings are never returned to clients.
+- Boxes are stored in the original image's pixels.
+
 ## Requests
 
 The web app proxies `/api/*` to `apps/api` with a Next.js rewrite, so the session cookie is
@@ -57,6 +72,11 @@ JSON errors are `{ "error": string }`. Response types are in `packages/shared/sr
 | `GET /files/:id/content` | signed URL or session | the file as an attachment |
 | `POST /files/:id/thumbnail` | session | R2 PUT URL, WebP up to 200,000 bytes |
 | `POST /files/:id/thumbnail/confirm` | session | 204 |
+| `POST /files/:id/faces` `{faces: [{embedding, box}]}` | session | 204; replaces the file's faces (50 at most); complete images only |
+| `GET /people` | session | `{people: [{id, name, faceCount, photoCount, thumbnailUrl}]}`, only those with a photo |
+| `GET /people/:id/files?limit=&cursor=` | session | the person's photos, newest first |
+| `PATCH /people/:id` `{name}` | session | 204; 1 to 100 characters, or null |
+| `POST /people/:id/merge` `{sourceId}` | session | 204; the source's faces move here; the target's name wins |
 
 `chunkUploadUrls` and `path` are relative to the API's own address, not the `/api` proxy. A
 browser may see a network error in place of an early reply to an upload (the server stops reading

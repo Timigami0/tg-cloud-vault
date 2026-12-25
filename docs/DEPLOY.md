@@ -76,14 +76,17 @@ Unverified: nothing has been deployed to Vercel. The web build was run locally o
    pnpm workspace and `packages/shared` are there. Framework preset: Next.js. Node.js: 22.
 3. **Install Command**: `pnpm install --frozen-lockfile`
 4. **Build Command**: `pnpm --filter @tgcv/shared build && pnpm --filter @tgcv/web build`
-   (`shared` must be built first). Leave the output directory at its default.
+   (`shared` must be built first). Leave the output directory at its default. Run it through pnpm,
+   not `next build`: the `prebuild` script copies the face models into `public/models`.
 5. Environment variable: `NEXT_PUBLIC_API_BASE_URL` = the Render address, such as
    `https://<service>.onrender.com`. Add no other variable: the web app holds no secrets. The
    value is fixed into the build, so redeploy after changing it.
 6. Deploy. Set `WEB_ORIGIN` on Render to exactly the address you open (scheme and host, no path),
    and use the same one in the R2 CORS policy. A custom domain or a preview address is a different
    origin, so sign-in and uploads are refused there.
-7. Check on a phone: sign in, upload a photo, see its thumbnail, download it.
+7. Check on a phone: sign in, upload a photo, see its thumbnail, download it. Upload a photo of
+   a face and look for it under Photos, People. The first one downloads about 12 MB of face
+   models.
 
 Sign-in and listings go through the web app's `/api/*`, which forwards to the API, so the session
 cookie belongs to the web address. File chunks and downloads go straight to the API.
