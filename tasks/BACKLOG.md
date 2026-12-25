@@ -17,9 +17,9 @@ A row stays open until the Evidence column names a test plus the command or CI r
 
 | Done | Item | Evidence |
 | --- | --- | --- |
-| [ ] | Pure MIME classifier: photos, videos, zipped, files | |
-| [ ] | Chunk split and manifest for files over 20 MB | |
-| [ ] | Unit tests in `packages/shared` | |
+| [x] | Pure MIME classifier: photos, videos, zipped, files | `packages/shared/src/mime.test.ts` > "classifyMime", passed via `./scripts/check.sh` (local) |
+| [x] | Chunk split and manifest for files over 20 MB | `packages/shared/src/chunking.test.ts` > "planChunks", "chunkFileName", "buildManifest", "validateManifest", passed via `./scripts/check.sh` (local) |
+| [x] | Unit tests in `packages/shared` | `npx vitest run packages/shared`: 40 passed; `./scripts/check.sh` exit 0 (local) |
 
 ## CARD-003: Postgres and pgvector schema
 
