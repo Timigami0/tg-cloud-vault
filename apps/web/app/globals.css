@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+/* Always dark, including native controls and scrollbars. */
+:root {
+  color-scheme: dark;
+}
+
+/* Tailwind 4 leaves buttons with the text cursor. */
+button:not(:disabled),
+label[for] {
+  cursor: pointer;
+}

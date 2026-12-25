@@ -46,7 +46,7 @@ const thumbnail = { blob: new Blob(["th"]), contentType: "image/jpeg" as const, 
 const deps = (api: UploadApi) => ({
   api,
   makeThumbnail: vi.fn(async () => thumbnail),
-  sleep: vi.fn(async () => {}),
+  sleep: vi.fn<(ms: number) => Promise<void>>(async () => {}),
 });
 
 describe("hashBlob", () => {

@@ -76,7 +76,7 @@ export async function buildZip(
     } catch (error) {
       zip.terminate();
       const reason = error instanceof Error ? error.message : "failed";
-      throw new Error(`Could not add ${file.fileName}: ${reason}. No ZIP was made.`);
+      throw new Error(`Could not add ${file.fileName}: ${reason}. No ZIP was made.`, { cause: error });
     }
     options.onProgress?.(index + 1);
   }
