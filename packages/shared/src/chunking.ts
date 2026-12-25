@@ -3,6 +3,8 @@ import { classifyMime, type Category } from "./mime.js";
 /** Stays under Telegram's 20 MB `getFile` limit whether MB means 10^6 or 2^20 bytes. */
 export const CHUNK_SIZE_BYTES = 20_000_000;
 
+export const MAX_FILE_SIZE_BYTES = 2_000_000_000;
+
 export interface Chunk {
   index: number;
   offset: number;
@@ -84,6 +86,7 @@ export function validateManifest(m: unknown): ManifestResult {
   if (typeof mimeType !== "string") return fail("mimeType must be a string");
   if (!isPositiveSafeInteger(size)) return fail("size must be a positive safe integer");
   if (!isPositiveSafeInteger(chunkSize)) return fail("chunkSize must be a positive safe integer");
+  if (chunkSize > CHUNK_SIZE_BYTES) return fail("chunkSize is larger than one upload allows");
 
   const expectedCategory = classifyMime(mimeType, fileName);
   if (category !== expectedCategory) return fail("category does not match the file type");

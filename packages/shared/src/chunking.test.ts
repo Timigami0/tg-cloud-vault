@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  CHUNK_SIZE_BYTES, buildManifest, chunkFileName, planChunks, validateManifest,
+  CHUNK_SIZE_BYTES, MAX_FILE_SIZE_BYTES, buildManifest, chunkFileName, planChunks, validateManifest,
 } from "./index.js";
 
 describe("planChunks", () => {
@@ -107,6 +107,21 @@ describe("validateManifest", () => {
     "wrong chunk size": { ...good, chunks: [first, { ...second, size: 2 }] },
     "size not matching chunks": { ...good, size: 20_000_002 },
     "huge chunk count": { ...good, size: Number.MAX_SAFE_INTEGER, chunkSize: 1 },
+    "extra trailing chunk": {
+      ...good,
+      chunkCount: 3,
+      chunks: [...good.chunks, { index: 2, offset: 40_000_000, size: 1 }],
+    },
+    "extra trailing chunk with the right chunkCount": {
+      ...good,
+      chunks: [...good.chunks, { index: 2, offset: 40_000_000, size: 1 }],
+    },
+    "chunkSize above the upload limit": {
+      ...good,
+      chunkSize: 20_000_001,
+      chunkCount: 1,
+      chunks: planChunks(file.size, 20_000_001),
+    },
   };
 
   for (const [name, input] of Object.entries(bad)) {
@@ -114,4 +129,10 @@ describe("validateManifest", () => {
       expect(validateManifest(input)).toEqual({ ok: false, error: expect.any(String) });
     });
   }
+});
+
+describe("MAX_FILE_SIZE_BYTES", () => {
+  it("is 2,000,000,000", () => {
+    expect(MAX_FILE_SIZE_BYTES).toBe(2_000_000_000);
+  });
 });
