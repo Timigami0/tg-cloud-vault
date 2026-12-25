@@ -15,7 +15,13 @@ interface Queryable {
 
 /** The part of `pg.Pool` the adapter uses, so tests can pass a fake. */
 export interface PgPool extends Queryable {
-  connect(): Promise<Queryable & { release(error?: Error): void }>;
+  connect(): Promise<
+    Queryable & {
+      release(error?: Error): void;
+      on(event: "error", listener: (error: Error) => void): unknown;
+      removeListener(event: "error", listener: (error: Error) => void): unknown;
+    }
+  >;
   end(): Promise<void>;
 }
 
@@ -34,6 +40,12 @@ export function pgDbFromPool(pool: PgPool): ClosableDb {
     async transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T> {
       const client = await pool.connect();
       let broken: Error | undefined;
+      // The pool only listens on idle clients. Without this, losing the connection between two
+      // queries would end the process.
+      const onError = (error: Error) => {
+        broken = error;
+      };
+      client.on("error", onError);
       try {
         await client.query("BEGIN");
         const result = await fn({
@@ -53,6 +65,7 @@ export function pgDbFromPool(pool: PgPool): ClosableDb {
         }
         throw error;
       } finally {
+        client.removeListener("error", onError);
         client.release(broken);
       }
     },

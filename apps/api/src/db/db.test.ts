@@ -5,6 +5,7 @@ function fakePool(failOn: string[] = []) {
   const log: string[] = [];
   const releases: unknown[] = [];
   let connects = 0;
+  const listeners = new Set<(error: Error) => void>();
   const run = (who: string) => async (sql: string, params?: unknown[]) => {
     log.push(params ? `${who}:${sql} ${JSON.stringify(params)}` : `${who}:${sql}`);
     if (failOn.includes(sql)) throw new Error(`failed: ${sql}`);
@@ -14,13 +15,19 @@ function fakePool(failOn: string[] = []) {
     query: run("pool"),
     connect: async () => {
       connects += 1;
-      return { query: run("client"), release: (error?: unknown) => releases.push(error) };
+      return {
+        query: run("client"),
+        release: (error?: unknown) => releases.push(error),
+        on: (_event: "error", listener: (error: Error) => void) => listeners.add(listener),
+        removeListener: (_event: "error", listener: (error: Error) => void) =>
+          listeners.delete(listener),
+      };
     },
     end: async () => {
       log.push("end");
     },
   };
-  return { pool, log, releases, connects: () => connects };
+  return { pool, log, releases, listeners, connects: () => connects };
 }
 
 describe("pgDbFromPool", () => {
@@ -70,6 +77,17 @@ describe("pgDbFromPool", () => {
     const { pool, releases } = fakePool(["BEGIN"]);
     await expect(pgDbFromPool(pool).transaction(async () => 1)).rejects.toThrow("failed: BEGIN");
     expect(releases).toHaveLength(1);
+  });
+
+  it("listens for client errors only while the client is checked out", async () => {
+    const { pool, releases, listeners } = fakePool();
+    await pgDbFromPool(pool).transaction(async () => {
+      expect(listeners.size).toBe(1);
+      for (const listener of listeners) listener(new Error("gone"));
+    });
+    expect(listeners.size).toBe(0);
+    // A client that reported an error is discarded, not returned to the pool.
+    expect(releases).toEqual([expect.objectContaining({ message: "gone" })]);
   });
 
   it("refuses a nested transaction", async () => {
