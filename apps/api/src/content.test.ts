@@ -103,6 +103,28 @@ describe("GET /files/:id/content", () => {
     });
   }
 
+  it("never completes a started response when extra bytes follow the declared length", async () => {
+    const id = await t.seed(["aaaa", "bbbb"]);
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
+    let calls = 0;
+    t.telegram.download = async () => {
+      if (calls++ === 0) return streamOf(bytes("aa"), bytes("aa"));
+      await pause();
+      const pieces = ["bbbb", "X"];
+      return new ReadableStream({
+        async pull(controller) {
+          const piece = pieces.shift();
+          if (piece === undefined) return controller.close();
+          if (piece === "X") await pause();
+          controller.enqueue(bytes(piece));
+        },
+      });
+    };
+    const response = await get(id);
+    expect(response.status).toBe(200);
+    await expect(response.arrayBuffer()).rejects.toThrow();
+  });
+
   it("reads only as fast as the client, one fetch at a time, and cancels on disconnect", async () => {
     const piece = 64 * 1024;
     const pieces = 300; // just under 20 MB per chunk
