@@ -4,15 +4,23 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-models.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-models.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@tgcv/shared": "workspace:*",
+    "@vladmandic/face-api": "1.7.15",
+    "fflate": "0.8.4",
+    "lucide-react": "1.96.0",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5"
   },
   "devDependencies": {
     "@types/react": "19.3.4",

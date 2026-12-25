@@ -17,3 +17,17 @@ export type {
   FileListResponse,
   FileSummary,
 } from "./api-types.js";
+export {
+  choosePerson,
+  isFaceInput,
+  EMBEDDING_LENGTH,
+  MAX_BOX_VALUE,
+  MAX_EMBEDDING_VALUE,
+  MAX_FACES_PER_FILE,
+  MAX_PERSON_NAME_LENGTH,
+  SAME_PERSON_DISTANCE,
+  type FaceBox,
+  type FaceInput,
+  type PersonListResponse,
+  type PersonSummary,
+} from "./faces.js";
