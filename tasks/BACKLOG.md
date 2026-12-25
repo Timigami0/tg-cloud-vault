@@ -1,0 +1,54 @@
+# Backlog
+
+A row stays open until the Evidence column names a test plus the command or CI run that passed.
+
+## CARD-001: repo bootstrap and boundary gate
+
+| Done | Item | Evidence |
+| --- | --- | --- |
+| [x] | npm workspaces: `apps/web`, `apps/api`, `packages/shared` | `npm ci && ./scripts/check.sh` exit 0 (local) |
+| [x] | Boundary gate blocks the three server secret names in `apps/web` | `scripts/check-boundary.test.ts` > "check-boundary.sh", passed via `./scripts/check.sh` |
+| [x] | API `GET /health` on `PORT` (default 8080) | `apps/api/src/app.test.ts` > "answers GET /health", "resolvePort", passed via `./scripts/check.sh` |
+| [x] | `scripts/check.sh` runs gate, typecheck, lint, tests, builds | `./scripts/check.sh` exit 0 (local) |
+| [x] | CLAUDE.md, architecture, feature map, backlog, env examples | files in repo |
+| [ ] | CI runs `check.sh` green on the pull request | |
+
+## CARD-002: shared MIME classifier and chunking
+
+| Done | Item | Evidence |
+| --- | --- | --- |
+| [ ] | Pure MIME classifier: photos, videos, zipped, files | |
+| [ ] | Chunk split and manifest for files over 20 MB | |
+| [ ] | Unit tests in `packages/shared` | |
+
+## CARD-003: Postgres and pgvector schema
+
+| Done | Item | Evidence |
+| --- | --- | --- |
+| [ ] | Schema for `files`, `file_chunks`, `thumbnails`, `faces` (vector), `people` | |
+| [ ] | Schema validation and unit tests | |
+
+## CARD-004: API upload and stream proxy
+
+| Done | Item | Evidence |
+| --- | --- | --- |
+| [ ] | `sendDocument` and `getFile` streaming wrapper (mocked Telegram in tests) | |
+| [ ] | R2 presigned thumbnail upload | |
+| [ ] | Metadata endpoints | |
+| [ ] | Access control as in the architecture (pending owner approval) | |
+
+## CARD-005: tabbed web UI
+
+| Done | Item | Evidence |
+| --- | --- | --- |
+| [ ] | Files, Photos, Videos, Zipped tabs | |
+| [ ] | Upload flow with browser chunking | |
+| [ ] | Thumbnails loaded from R2 | |
+
+## CARD-006: browser face detection and People tab
+
+| Done | Item | Evidence |
+| --- | --- | --- |
+| [ ] | Face embeddings computed in the browser (face-api.js) | |
+| [ ] | API stores vectors and clusters them | |
+| [ ] | People tab with named clusters | |

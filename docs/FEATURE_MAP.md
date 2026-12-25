@@ -1,0 +1,8 @@
+# Feature map
+
+| Feature | Files | Tests | Status |
+| --- | --- | --- | --- |
+| Secret boundary gate | `scripts/check-boundary.sh` | `scripts/check-boundary.test.ts` | done |
+| Repo check script and CI | `scripts/check.sh`, `.github/workflows/check.yml` | `./scripts/check.sh` | done locally, CI not run yet |
+| API health endpoint | `apps/api/src/app.ts`, `apps/api/src/server.ts` | `apps/api/src/app.test.ts` | done |
+| Web placeholder page | `apps/web/app/` | none (built by `check.sh`) | placeholder |
